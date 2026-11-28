@@ -5,6 +5,15 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+## [0.1.0rc5] - 2026-11-28
+
+Release candidate with flexible bodies (Adams MTX, Nastran FE models with an own Craig-Bampton
+reduction, rigid to flex from an STL), contact with friction and located events, generalized-alpha
+and PI step size control, a consistent initial state (redundant constraints, assembly, statics)
+and FMU export (FMI 2.0 and 3.0). Model plugins of earlier versions are built again (registry
+layout 4). Not signed: Windows SmartScreen warns on the first start; check the download against
+SHA256SUMS.
+
 ### Fixed
 
 - Singular positions of mechanisms: a constraint that is redundant in one position only (a
