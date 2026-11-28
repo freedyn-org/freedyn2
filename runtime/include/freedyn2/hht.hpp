@@ -73,6 +73,12 @@ class HhtIntegrator {
   // [M B^T; B 0] [delta; mu] = [0; -Phi]), with SolverSettings::statics moved into the static
   // equilibrium at rest, velocities projected onto the constraints.
   void initialize();
+  // Start again from the last accepted state as from an initial state: consistent qdd and lam
+  // there for the loads as they are now, and the pseudo-acceleration a_n = qdd_n. For loads that
+  // jumped at the accepted state (a co-simulation master changed an input between two
+  // communication steps): without it the next step starts from the accelerations of the old
+  // loads, a first-order error; with it the step is second order again.
+  void restart();
   const InitialReport& initial_report() const { return report_; }
   // Constraints switched during the run (singular positions): see try_step.
   const std::vector<RankChange>& rank_changes() const { return rank_log_; }

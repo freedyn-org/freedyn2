@@ -5,7 +5,9 @@
 // freedyn2_run --channels lists them (fdgen.fmu writes the modelDescription.xml in that order).
 // The model's time starts at the start time of the co-simulation (t_model = t - t_start).
 // A communication step integrates with the model's step (settings.step) to its end
-// (HhtIntegrator::advance_to); inputs are constant during it.
+// (HhtIntegrator::advance_to); inputs are constant during it. Inputs changed since the last
+// step restart the integrator at the communication point (HhtIntegrator::restart, not with
+// newton fixed: its work per step stays fixed).
 
 #include <memory>
 #include <string>
@@ -45,6 +47,8 @@ class Slave {
   std::unique_ptr<System> sys_;
   std::unique_ptr<HhtIntegrator> hht_;
   std::vector<double> y_;  // outputs at time()
+  std::vector<double> u_;  // inputs of the last step (or of the initial state)
+  void remember_inputs();
   double t_start_ = 0.0;
   bool initialized_ = false;
 };

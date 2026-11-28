@@ -7,6 +7,12 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Fixed
 
+- FMU: inputs the master changes between two communication steps restart the integrator at the
+  communication point (consistent accelerations for the new values). Before, the step after each
+  change started from the accelerations of the old inputs, a first-order error: an input signal
+  held over the communication steps was 5e-3 off at a model step of 1 ms (now 1.6e-4, second
+  order), and a constant input set only after the initialization (as many masters do) differed
+  from the run. Not with `newton: fixed`. The missing reset is documented.
 - Singular positions of mechanisms: a constraint that is redundant in one position only (a
   stretched parallelogram) is told from those redundant by the structure, and made active again
   once the mechanism has left the position (before, it stayed off and the parallelogram could

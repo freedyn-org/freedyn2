@@ -39,9 +39,15 @@ Slave::Slave(const std::string& model_file) : model_(load_model(model_file)) {
   hht_ = std::make_unique<HhtIntegrator>(*sys_, model_.solver, "sparselu");
 }
 
+void Slave::remember_inputs() {
+  u_.resize(n_inputs());
+  for (int i = 0; i < n_inputs(); ++i) u_[i] = sys_->input(i);
+}
+
 void Slave::initialize() {
   hht_->initialize();
   sys_->outputs(y_);
+  remember_inputs();
   initialized_ = true;
 }
 
@@ -51,6 +57,10 @@ void Slave::do_step(double t, double h) {
     throw std::runtime_error("doStep from t = " + std::to_string(t) + ", the slave is at t = " + std::to_string(time()) +
                              " (no rollback)");
   if (!(h > 0.0)) throw std::runtime_error("doStep with a step size of " + std::to_string(h));
+  bool changed = false;
+  for (int i = 0; i < n_inputs(); ++i) changed |= sys_->input(i) != u_[i];
+  if (changed && model_.solver.newton != "fixed") hht_->restart();
+  remember_inputs();
   hht_->advance_to(t + h - t_start_);
   sys_->outputs(y_);
 }
