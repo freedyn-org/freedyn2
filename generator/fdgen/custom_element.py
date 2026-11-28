@@ -18,6 +18,7 @@ import casadi as ca
 import numpy as np
 
 from . import splines as spl
+from .errors import ModelError
 from .expressions import FUNCTIONS as BUILTIN_FUNCTIONS
 from .expressions import calls_in, names_in, translate
 from .kinematics import Connector, Ground
@@ -53,10 +54,10 @@ class CustomElement:
         calls = set().union(*[calls_in(x) for x in texts])
         unknown_calls = calls - set(model_splines) - set(BUILTIN_FUNCTIONS)
         if unknown_calls:
-            raise ValueError(f"{owner}: unknown functions {sorted(unknown_calls)} in {texts}")
+            raise ModelError(f"{owner}: unknown functions {sorted(unknown_calls)} in {texts}")
         allowed = set(params) | set(inputs) | {"t", "pi"} | (set(measures) if allow_measures else set())
         if used - allowed:
-            raise ValueError(f"{owner}: unknown names {sorted(used - allowed)} in {texts}")
+            raise ModelError(f"{owner}: unknown names {sorted(used - allowed)} in {texts}")
         self.measure_names = sorted(used & set(measures))
         bodies = list(bodies)
         for m in self.measure_names:
