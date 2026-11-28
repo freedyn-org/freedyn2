@@ -13,6 +13,9 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
   held over the communication steps was 5e-3 off at a model step of 1 ms (now 1.6e-4, second
   order), and a constant input set only after the initialization (as many masters do) differed
   from the run. Not with `newton: fixed`. The missing reset is documented.
+- Contact: sticking with the smooth friction creeps, documented with its speed
+  `v_eps r / sqrt(1 - r^2)` (a box on a slope of 10 degrees: 2.6 m an hour) and what to do
+  about it (docs/reference/forces.md); a test checks the formula.
 - Malformed models, from fuzzing the examples (5500 mutations): each is a model error that says
   what is wrong. Before, a section of the wrong type (`bodies: abc`, a shape that is a list)
   failed before the schema with a Python message (`'str' object has no attribute 'values'`); NaN

@@ -260,3 +260,28 @@ def test_contact_duration_and_the_step_check(tmp_path):
     assert "contact_step" in codes(ball(1.0, step=1e-3))
     assert "contact_step" not in codes(ball(1.0))  # 1e-4: 29 steps across
     assert "contact_step" not in codes(ball(1.0, step=1e-3, adaptive=True))
+
+
+@pytest.mark.parametrize("theta_deg, v_eps", [(10.0, 1e-3), (14.0, 1e-3), (10.0, 1e-4)])
+def test_sticking_block_creeps(tmp_path, theta_deg, v_eps):
+    """A box on four corner contacts on a slope below the friction angle (tan theta < mu) does not
+    stick: the friction is smooth below slip_velocity v_eps, so it holds the load only while
+    slipping, at v = v_eps r / sqrt(1 - r^2), r = tan(theta) / mu_s (documented in forces.md);
+    above the friction angle it slides with g (sin theta - mu cos theta)."""
+    m, a, b, mu, k = 1.0, 0.1, 0.05, 0.3, 1e6
+    th = math.radians(theta_deg)
+    pen0 = (m * G * math.cos(th) / 4 / k) ** (2 / 3)
+    corners = {f"c{i}": {"type": "contact", "body1": "box", "radius": 0.005,
+                         "point1": [sx * a, sy * a, -pen0 + 0.005], "stiffness": k, "damping": 2e3,
+                         "friction": mu, "static_friction": mu, "slip_velocity": v_eps}
+               for i, (sx, sy) in enumerate([(1, 1), (1, -1), (-1, 1), (-1, -1)])}
+    model = {"model": "block", "gravity": [G * math.sin(th), 0, -G * math.cos(th)],
+             "bodies": {"box": {"mass": m, "inertia": [m / 12 * (4 * a * a + 4 * b * b)] * 2 + [m / 12 * 8 * a * a],
+                                "position": [0, 0, b - pen0]}},
+             "forces": corners,
+             "solver": {"type": "HHT", "rho_inf": 0.9, "end_time": 2.0, "step": 1e-4, "output_step": 1e-2}}
+    y, _, _ = run(tmp_path, model)
+    r = math.tan(th) / mu
+    late = y["t"] > 1.0
+    v = np.polyfit(y["t"][late], y["box.R_x"][late], 1)[0]
+    assert v == pytest.approx(v_eps * r / math.sqrt(1 - r * r), rel=2e-2)
