@@ -212,7 +212,7 @@ second sphere in place of the plane.
   contact point; with *force arrows* on, the contact force is drawn there (on both bodies). It
   shows a sphere placed off the body or a normal pointing the wrong way at a glance.
 - **The step**: during a contact the step must resolve it. A Hertz contact (`e = 1.5`) lasts about
-  `3.22 (m/k)^(2/5) v^(-1/5)` (m the mass, v the impact speed; the ball of the tests: 2.9 ms); 20 to 30 steps across it are enough, or `adaptive: true`. With a fixed
+  `3.22 (m/k)^(2/5) v^(-1/5)` (m the mass, v the impact speed; the ball of the tests: 2.9 ms); 20 to 30 steps across it are enough, or `adaptive: true`; `freedyn2 check` warns at fewer than 10 (`contact_step`: with too long a fixed step the impacts gain energy, +7 % per bounce at two impact durations). With a fixed
   step an elastic impact keeps its energy very well (the scheme is time-reversible); with variable
   steps the energy error is that of the tolerance `eps`.
 

@@ -241,3 +241,22 @@ def test_check_warns_about_a_deep_start(tmp_path):
     codes = [f["code"] for f in check_model(validate(m, tmp_path))["findings"]]
     assert "contact_deep" in codes
     assert "contact_deep" not in [f["code"] for f in check_model(validate(ball(1.0), tmp_path))["findings"]]
+
+
+def test_contact_duration_and_the_step_check(tmp_path):
+    """The impact duration of the check against the closed forms (Hertz: 3.22 (m/k)^(2/5)
+    v^(-1/5), linear: pi sqrt(m/k)) and against a run; a fixed step longer than a tenth of it
+    warns (the ball of the tests gains energy at every impact: +7 % at a step of 5 ms), the
+    step of the tests and adaptive steps do not."""
+    from fdgen.checks import check_model, contact_duration
+
+    v = math.sqrt(2 * G)
+    assert contact_duration(0.5, 1e7, 1.5, v) == pytest.approx(3.218 * (0.5 / 1e7) ** 0.4 * v ** -0.2, rel=1e-3)
+    assert contact_duration(1.0, 100.0, 1.0, 3.0) == pytest.approx(math.pi * 0.1, rel=1e-12)
+    _, events, _ = run(tmp_path, ball(1.0, end_time=1.0))
+    assert events[1][0] - events[0][0] == pytest.approx(contact_duration(0.5, 1e7, 1.5, v), rel=1e-2)
+
+    codes = lambda m: [f["code"] for f in check_model(validate(m, tmp_path))["findings"]]
+    assert "contact_step" in codes(ball(1.0, step=1e-3))
+    assert "contact_step" not in codes(ball(1.0))  # 1e-4: 29 steps across
+    assert "contact_step" not in codes(ball(1.0, step=1e-3, adaptive=True))

@@ -65,6 +65,10 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- `freedyn2 check` warns about a fixed step too long for the impacts of a contact (`contact_step`:
+  fewer than 10 steps across one, from the impact duration of the contact law at the speed of the
+  start). With such a step the impacts gain energy, silently: +7 % per bounce for the bouncing
+  ball at a step of 5 ms, +21 % at 20 ms; with friction the run may stop with Newton not converging.
 - **FMU export** (`freedyn2 fmu model.yaml [--fmi 2|3]`): a model as a Functional Mock-up Unit
   for co-simulation, FMI 2.0 or 3.0. Inputs are the model's runtime inputs, outputs its result
   channels; a communication step is integrated with the model's step, contacts located within.
