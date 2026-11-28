@@ -24,6 +24,10 @@ freedyn2 fmu model.yaml --fmi 3 -o car.fmu
   for the new values, so an input signal held over each communication step is followed to second
   order in the model's step (not with `newton: fixed`, whose work per step stays fixed).
 - **Default experiment**: `end_time` and `output_step` of the model.
+- **Reset** (`fmi2Reset`, `fmi3Reset`): back to the state after the instantiation, the inputs at
+  their start values and the time at 0, for the next run without loading the FMU again (a
+  parameter study, a test bench that repeats its runs). The second run is the same as one of a new
+  instance.
 
 With constant inputs and a communication step that is a multiple of the model's step, the
 outputs are those of `freedyn2 run` at the same times (the tests compare them to round-off). With
@@ -36,8 +40,6 @@ with the rest of its step); both lie within the discretization error.
   index-3 equations with Lie group bodies, which a general ODE solver cannot replace).
 - No saving and restoring of the state (`canGetAndSetFMUstate = false`), no derivatives, no
   event mode, no rollback: each step continues from the last one.
-- No reset (`fmi2Reset`, `fmi3Reset` return an error): for a new run, free the instance and
-  instantiate it again.
 - **One platform per FMU**: the binary and the model plugin are compiled for the platform the
   FMU is made on (`linux64` / `x86_64-linux`, `win64` / `x86_64-windows`). Make the FMU on the
   platform it will run on.

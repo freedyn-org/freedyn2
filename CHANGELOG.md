@@ -12,7 +12,7 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
   change started from the accelerations of the old inputs, a first-order error: an input signal
   held over the communication steps was 5e-3 off at a model step of 1 ms (now 1.6e-4, second
   order), and a constant input set only after the initialization (as many masters do) differed
-  from the run. Not with `newton: fixed`. The missing reset is documented.
+  from the run. Not with `newton: fixed`.
 - Contact: sticking with the smooth friction creeps, documented with its speed
   `v_eps r / sqrt(1 - r^2)` (a box on a slope of 10 degrees: 2.6 m an hour) and what to do
   about it (docs/reference/forces.md); a test checks the formula.
@@ -68,6 +68,8 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- FMU: reset (`fmi2Reset`, `fmi3Reset`), back to the state after the instantiation for the next
+  run (they returned an error, and some masters reset between runs).
 - `freedyn2 check` warns about a fixed step too long for the impacts of a contact (`contact_step`:
   fewer than 10 steps across one, from the impact duration of the contact law at the speed of the
   start). With such a step the impacts gain energy, silently: +7 % per bounce for the bouncing

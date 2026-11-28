@@ -34,9 +34,22 @@ std::string native_dir(const std::string& path) {
 
 Slave::Slave(const std::string& model_file) : model_(load_model(model_file)) {
   model_.solver.adaptive = false;  // co-simulation: the model's step to the communication points
+  build();
+}
+
+void Slave::build() {
+  hht_.reset();  // it refers to the system
   sys_ = std::make_unique<System>(model_);
   // Eigen's SparseLU: the FMU carries no shared libraries (KLU is linked dynamically elsewhere)
   hht_ = std::make_unique<HhtIntegrator>(*sys_, model_.solver, "sparselu");
+}
+
+void Slave::reset() {
+  build();
+  y_.clear();
+  u_.clear();
+  t_start_ = 0.0;
+  initialized_ = false;
 }
 
 void Slave::remember_inputs() {

@@ -33,6 +33,9 @@ class Slave {
   void setup(double t_start) { t_start_ = t_start; }
   // Consistent initial state at t_start, with the inputs set so far (exit initialization mode).
   void initialize();
+  // Back to the state after the instantiation (fmi2Reset, fmi3Reset): inputs at their defaults,
+  // not initialized, start time 0; the model file is not read again.
+  void reset();
   // Integrate from t to t + h (t: the time the slave is at).
   void do_step(double t, double h);
   double time() const { return t_start_ + (hht_ ? hht_->time() : 0.0); }
@@ -49,6 +52,7 @@ class Slave {
   std::vector<double> y_;  // outputs at time()
   std::vector<double> u_;  // inputs of the last step (or of the initial state)
   void remember_inputs();
+  void build();  // system and integrator of model_
   double t_start_ = 0.0;
   bool initialized_ = false;
 };
