@@ -5,15 +5,6 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
-## [0.1.0rc5] - 2026-11-28
-
-Release candidate with flexible bodies (Adams MTX, Nastran FE models with an own Craig-Bampton
-reduction, rigid to flex from an STL), contact with friction and located events, generalized-alpha
-and PI step size control, a consistent initial state (redundant constraints, assembly, statics)
-and FMU export (FMI 2.0 and 3.0). Model plugins of earlier versions are built again (registry
-layout 4). Not signed: Windows SmartScreen warns on the first start; check the download against
-SHA256SUMS.
-
 ### Fixed
 
 - FMU: inputs the master changes between two communication steps restart the integrator at the
@@ -32,6 +23,27 @@ SHA256SUMS.
   a radius); a point name in a model without points failed as "could not convert string to
   float"; a division by zero in a formula, a string as the stiffness of a bushing and unknown
   names in a law were not `ModelError`s. The runtime itself never crashed or hung.
+
+### Added
+
+- FMU: reset (`fmi2Reset`, `fmi3Reset`), back to the state after the instantiation for the next
+  run (they returned an error, and some masters reset between runs).
+- `freedyn2 check` warns about a fixed step too long for the impacts of a contact (`contact_step`:
+  fewer than 10 steps across one, from the impact duration of the contact law at the speed of the
+  start). With such a step the impacts gain energy, silently: +7 % per bounce for the bouncing
+  ball at a step of 5 ms, +21 % at 20 ms; with friction the run may stop with Newton not converging.
+
+## [0.1.0rc5] - 2026-11-28
+
+Release candidate with flexible bodies (Adams MTX, Nastran FE models with an own Craig-Bampton
+reduction, rigid to flex from an STL), contact with friction and located events, generalized-alpha
+and PI step size control, a consistent initial state (redundant constraints, assembly, statics)
+and FMU export (FMI 2.0 and 3.0). Model plugins of earlier versions are built again (registry
+layout 4). Not signed: Windows SmartScreen warns on the first start; check the download against
+SHA256SUMS.
+
+### Fixed
+
 - Singular positions of mechanisms: a constraint that is redundant in one position only (a
   stretched parallelogram) is told from those redundant by the structure, and made active again
   once the mechanism has left the position (before, it stayed off and the parallelogram could
@@ -77,12 +89,6 @@ SHA256SUMS.
 
 ### Added
 
-- FMU: reset (`fmi2Reset`, `fmi3Reset`), back to the state after the instantiation for the next
-  run (they returned an error, and some masters reset between runs).
-- `freedyn2 check` warns about a fixed step too long for the impacts of a contact (`contact_step`:
-  fewer than 10 steps across one, from the impact duration of the contact law at the speed of the
-  start). With such a step the impacts gain energy, silently: +7 % per bounce for the bouncing
-  ball at a step of 5 ms, +21 % at 20 ms; with friction the run may stop with Newton not converging.
 - **FMU export** (`freedyn2 fmu model.yaml [--fmi 2|3]`): a model as a Functional Mock-up Unit
   for co-simulation, FMI 2.0 or 3.0. Inputs are the model's runtime inputs, outputs its result
   channels; a communication step is integrated with the model's step, contacts located within.
