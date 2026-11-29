@@ -102,7 +102,12 @@ fmi2Status fmi2ExitInitializationMode(fmi2Component c) {
 
 fmi2Status fmi2Terminate(fmi2Component c) { return guarded(c, "fmi2Terminate", [](Instance&) { return fmi2OK; }); }
 
-fmi2Status fmi2Reset(fmi2Component c) { return unsupported(c, "fmi2Reset"); }
+fmi2Status fmi2Reset(fmi2Component c) {
+  return guarded(c, "fmi2Reset", [](Instance& in) {
+    in.slave->reset();
+    return fmi2OK;
+  });
+}
 
 fmi2Status fmi2GetReal(fmi2Component c, const fmi2ValueReference vr[], size_t nvr, fmi2Real value[]) {
   return guarded(c, "fmi2GetReal", [&](Instance& in) {

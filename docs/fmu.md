@@ -19,8 +19,15 @@ freedyn2 fmu model.yaml --fmi 3 -o car.fmu
 - **Time**: the model's time starts at the start time of the co-simulation. A communication step
   is integrated with the model's own step (`solver: step`), its last step ending at the
   communication point, so any communication step size works (FMI 3.0 states the step as
-  `fixedInternalStepSize`). Contacts are located within a step as in a run.
+  `fixedInternalStepSize`). Contacts are located within a step as in a run. Inputs that changed
+  since the last step restart the integrator at the communication point, with the accelerations
+  for the new values, so an input signal held over each communication step is followed to second
+  order in the model's step (not with `newton: fixed`, whose work per step stays fixed).
 - **Default experiment**: `end_time` and `output_step` of the model.
+- **Reset** (`fmi2Reset`, `fmi3Reset`): back to the state after the instantiation, the inputs at
+  their start values and the time at 0, for the next run without loading the FMU again (a
+  parameter study, a test bench that repeats its runs). The second run is the same as one of a new
+  instance.
 
 With constant inputs and a communication step that is a multiple of the model's step, the
 outputs are those of `freedyn2 run` at the same times (the tests compare them to round-off). With

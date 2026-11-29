@@ -13,6 +13,7 @@ them) a channel, for a program that reads the outputs at run time (fd::System::o
 import casadi as ca
 
 from .custom_element import CustomElement, PluginElement
+from .errors import ModelError
 from .expressions import names_in
 
 
@@ -22,7 +23,7 @@ def output_elements(model):
     measures = model.get("measures") or {}
     for name, expr in (model.get("outputs") or {}).items():
         if not names_in(expr) & set(measures):
-            raise ValueError(f"output {name}: the expression uses no measure ({expr!r}); "
+            raise ModelError(f"output {name}: the expression uses no measure ({expr!r}); "
                              f"measures: {sorted(measures)}")
         cx = CustomElement(model, f"output {name}", [expr], [])
         s = cx.translate(expr)

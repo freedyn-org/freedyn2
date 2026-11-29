@@ -67,6 +67,115 @@ def test_inputs_drive_the_fmu(tmp_path, tools):
     assert z[-1] == pytest.approx(1.5 / 200.0, rel=1e-3)
 
 
+def _slave(path):
+    """FMI 2.0 slave of an FMU, initialized at t = 0 with the default inputs, and its value references."""
+    from fmpy.fmi2 import FMU2Slave
+
+    md = fmpy.read_model_description(str(path))
+    s = FMU2Slave(guid=md.guid, unzipDirectory=fmpy.extract(str(path)), modelIdentifier=md.coSimulation.modelIdentifier)
+    s.instantiate()
+    s.setupExperiment(startTime=0.0)
+    s.enterInitializationMode()
+    s.exitInitializationMode()
+    return s, {v.name: v.valueReference for v in md.modelVariables}
+
+
+def test_input_changed_between_steps_restarts(tmp_path, tools):
+    """Inputs the master changes between two communication steps restart the integrator there
+    (consistent accelerations for the new input): an input set only after the initialization
+    gives the results of a run that had it from the start, and a zero-order-hold input signal
+    is followed to second order in the model's step (it was first order: the step after each
+    change started from the accelerations of the old input)."""
+    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", "2")
+    s, vr = _slave(path)
+    z = []
+    for i in range(300):
+        s.setReal([vr["F"]], [1.5])
+        s.doStep(i * 0.01, 0.01)
+        z.append(s.getReal([vr["mass.R_z"]])[0])
+    s.terminate()
+    s.freeInstance()
+    ref = run(tools, tmp_path, "input_oscillator", "--input", "F=1.5")
+    np.testing.assert_allclose(z, ref["mass.R_z"][1:], rtol=1e-9, atol=1e-12 * np.abs(ref["mass.R_z"]).max())
+
+    # m z'' + d z' + k z = F (m 2, d 4, k 200), F held over each communication step H: exact
+    H = 0.01
+    F = 10 * np.sin(2 * np.pi * 1.7 * H * np.arange(200))
+    A = np.array([[0, 1, 0], [-100.0, -2.0, 0.5], [0, 0, 0]])
+    w, V = np.linalg.eig(A * H)  # distinct eigenvalues: exp(A H) = V exp(w) V^-1
+    E = (V @ np.diag(np.exp(w)) @ np.linalg.inv(V)).real
+    x, exact = np.zeros(2), []
+    for f in F:
+        x = E[:2, :2] @ x + E[:2, 2] * f
+        exact.append(x[0])
+    s, vr = _slave(path)
+    z = []
+    for i, f in enumerate(F):
+        s.setReal([vr["F"]], [f])
+        s.doStep(i * H, H)
+        z.append(s.getReal([vr["mass.R_z"]])[0])
+    s.terminate()
+    s.freeInstance()
+    # the model's step 1e-3: 1.6e-4 relative (5.4e-3 without the restart)
+    assert np.abs(np.array(z) - exact).max() < 3e-4 * np.abs(exact).max()
+
+
+@pytest.mark.parametrize("fmi", ["2", "3"])
+def test_reset(tmp_path, tools, fmi):
+    """fmi2Reset / fmi3Reset: back to the state after the instantiation (inputs at their start
+    values, time 0); a second run after the reset is that of a new instance."""
+    from fmpy.fmi2 import FMU2Slave
+    from fmpy.fmi3 import FMU3Slave
+
+    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", fmi)
+    md = fmpy.read_model_description(str(path))
+    vr = {v.name: v.valueReference for v in md.modelVariables}
+    unzipped = fmpy.extract(str(path))
+    s = None  # a new FMPy slave per instance: freeInstance unloads its library
+    if fmi == "2":
+        new = lambda: FMU2Slave(guid=md.guid, unzipDirectory=unzipped, modelIdentifier=md.coSimulation.modelIdentifier)
+        get, put = (lambda n: s.getReal([vr[n]])[0]), (lambda n, x: s.setReal([vr[n]], [x]))
+
+        def start(t0):
+            s.setupExperiment(startTime=t0)
+            s.enterInitializationMode()
+            s.exitInitializationMode()
+    else:
+        new = lambda: FMU3Slave(guid=md.instantiationToken, unzipDirectory=unzipped,
+                                modelIdentifier=md.coSimulation.modelIdentifier)
+        get, put = (lambda n: s.getFloat64([vr[n]])[0]), (lambda n, x: s.setFloat64([vr[n]], [x]))
+
+        def start(t0):
+            s.enterInitializationMode(startTime=t0)
+            s.exitInitializationMode()
+
+    def simulate(F, t0):
+        start(t0)
+        put("F", F)
+        z = []
+        for i in range(100):
+            s.doStep(t0 + i * 0.01, 0.01)
+            z.append(get("mass.R_z"))
+        return z
+
+    s = new()
+    s.instantiate()
+    fresh = simulate(-3.0, 0.0)
+    s.terminate()
+    s.freeInstance()
+
+    s = new()
+    s.instantiate()
+    first = simulate(5.0, 2.0)
+    s.terminate()
+    s.reset()
+    assert get("F") == 0.0  # the start value again
+    assert simulate(-3.0, 0.0) == fresh
+    assert first != fresh
+    s.terminate()
+    s.freeInstance()
+
+
 def test_contact_fmu(tmp_path, tools):
     """bouncing_ball: events within the communication steps. After an event the FMU goes on with
     full steps from it (freedyn2_run with the rest of its grid step), so the steps differ; both

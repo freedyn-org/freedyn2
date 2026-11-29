@@ -201,6 +201,16 @@ second sphere in place of the plane.
   1 mm/s) so that the solver can take it; `μ(v) = μ + (μ_s − μ) exp(−(v/v_s)²)` with
   `stribeck_velocity` `v_s` gives a static peak. A sphere set sliding starts to roll as it
   should (at 5/7 of its speed, test `test_contact.py`).
+- **Sticking creeps**: the smooth friction carries a tangential load only while the contact
+  slips, so a part that should stick (a block on a slope below the friction angle, a clamped
+  part under a side load) creeps at
+  `v = v_ε r / sqrt(1 − r²)`, `r = F_t / (μ_s F_n)` the share of the friction limit it uses.
+  With the default `v_ε` of 1 mm/s a box on a slope of 10° with `μ_s = 0.3` (`r = 0.59`)
+  creeps 0.73 mm/s, 2.6 m an hour; near the limit it is faster (`r = 0.95`: 3 `v_ε`). Bounces,
+  rolling and sliding are not affected, only holding over a long time. If it matters, make
+  `slip_velocity` smaller (the creep goes with it; the friction gets stiffer, so the step must
+  get shorter, or `adaptive: true`), or hold the part with a joint or a bushing while it should
+  stick. There is no sticking state (no bristle or stick-slip model).
 - **Events**: the runtime locates the moment each contact begins and ends (to `event_tol`,
   default 1e-7 s) and ends a step there, so an impact starts with no penetration however large
   the step. `freedyn2_run --event-log FILE` lists them; the run reports how many.
@@ -212,7 +222,7 @@ second sphere in place of the plane.
   contact point; with *force arrows* on, the contact force is drawn there (on both bodies). It
   shows a sphere placed off the body or a normal pointing the wrong way at a glance.
 - **The step**: during a contact the step must resolve it. A Hertz contact (`e = 1.5`) lasts about
-  `3.22 (m/k)^(2/5) v^(-1/5)` (m the mass, v the impact speed; the ball of the tests: 2.9 ms); 20 to 30 steps across it are enough, or `adaptive: true`. With a fixed
+  `3.22 (m/k)^(2/5) v^(-1/5)` (m the mass, v the impact speed; the ball of the tests: 2.9 ms); 20 to 30 steps across it are enough, or `adaptive: true`; `freedyn2 check` warns at fewer than 10 (`contact_step`: with too long a fixed step the impacts gain energy, +7 % per bounce at two impact durations). With a fixed
   step an elastic impact keeps its energy very well (the scheme is time-reversible); with variable
   steps the energy error is that of the tolerance `eps`.
 

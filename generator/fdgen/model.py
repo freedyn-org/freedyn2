@@ -382,16 +382,7 @@ def _strip_ids(model):
         s.pop("id", None)
 
 
-def validate(model, base_dir=None, prepare_flex=True):
-    """Validate against the JSON schema and the model rules; fill defaults. base_dir: directory
-    relative data files (spline tables, .tir files) are read from (default: the current one).
-    prepare_flex: mesh and reduce the flexible bodies and attach joints and forces to their
-    interface nodes (fdgen.fem.surface); False for tools that need the model before that."""
-    ids = {i: list(where) for i, where in element_ids(model).items()} if isinstance(model, dict) else {}
-    if isinstance(model, dict):
-        model = _short_forms(model)  # {value: 5000, id: ...} -> 5000
-    model, parameter_refs = formulas.resolve(model)  # "=k_susp" in number fields
-    model, point_refs = hardpoints.resolve(model)  # "location: uca_outer" (points, frames)
+def _schema_check(model):
     try:
         error = jsonschema.exceptions.best_match(_validator().iter_errors(model))
         if error is not None:
@@ -399,6 +390,40 @@ def validate(model, base_dir=None, prepare_flex=True):
     except jsonschema.ValidationError as e:
         hint = ' (empty: a "#" in YAML starts a comment; formulas start with "=")' if e.instance is None else ""
         raise ModelError(f"schema: {e.message} at {list(e.absolute_path)}{hint}") from None
+
+
+def _check_finite(node, path=()):
+    """NaN and infinity (YAML .nan, .inf, 1e999) are no values of a model: the schema's bounds
+    do not catch them (every comparison with NaN is false)."""
+    if isinstance(node, float) and not math.isfinite(node):
+        raise ModelError(f"{node} at {list(path)}: not a finite number")
+    if isinstance(node, dict):
+        for k, v in node.items():
+            _check_finite(v, path + (k,))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _check_finite(v, path + (i,))
+
+
+def validate(model, base_dir=None, prepare_flex=True):
+    """Validate against the JSON schema and the model rules; fill defaults. base_dir: directory
+    relative data files (spline tables, .tir files) are read from (default: the current one).
+    prepare_flex: mesh and reduce the flexible bodies and attach joints and forces to their
+    interface nodes (fdgen.fem.surface); False for tools that need the model before that."""
+    _check_finite(model)
+    try:
+        ids = {i: list(where) for i, where in element_ids(model).items()} if isinstance(model, dict) else {}
+        if isinstance(model, dict):
+            model = _short_forms(model)  # {value: 5000, id: ...} -> 5000
+        model, parameter_refs = formulas.resolve(model)  # "=k_susp" in number fields
+        model, point_refs = hardpoints.resolve(model)  # "location: uca_outer" (points, frames)
+    except ModelError:
+        raise
+    except (AttributeError, TypeError, ValueError, KeyError) as e:
+        # a section or an entry of the wrong type (bodies: a string): the schema says what is wrong
+        _schema_check(model)
+        raise ModelError(f"invalid model: {e}") from None
+    _schema_check(model)
     solver = _solver(model["solver"])
     section = lambda key: (model.get(key) or {}).items()
     bodies = {name: _body(name, b, base_dir) for name, b in model["bodies"].items()}

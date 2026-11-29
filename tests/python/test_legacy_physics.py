@@ -4,13 +4,15 @@ minimal-coordinate equations of motion for revolute joint chains).
 
 freedyn2 may use other methods than the legacy kernel (Arnold-Bruls instead of the Negrut
 HHT form); both must solve the same physics, and freedyn2 must be at least as accurate.
-Skipped without the legacy build (FREEDYN_LEGACY_BIN) and freedyn2_run (FREEDYN2_RUN).
+The comparison with legacy FreeDyn is skipped without its build (FREEDYN_LEGACY_BIN); freedyn2
+against the reference runs wherever freedyn2_run is built (FREEDYN2_RUN).
 """
 
 import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from conftest import ROOT
@@ -37,10 +39,48 @@ LEGACY_SANITY = 0.5
 # HHT damping. Shown in the comparison, not bounded.
 LEGACY_SANITY_EXEMPT = {"fast_rotor"}
 
-pytestmark = pytest.mark.skipif(not (LEGACY.exists() and V2.exists()),
-                                reason="legacy FreeDyn build or freedyn2_run not available")
+needs_legacy = pytest.mark.skipif(not (LEGACY.exists() and V2.exists()),
+                                  reason="legacy FreeDyn build or freedyn2_run not available")
 
 
+STORED = ROOT / "tests" / "data" / "references"
+
+
+def stored_reference(model, t):
+    """The reference of a comparison model at the times t, from tests/data/references (RK4 at
+    small steps is slow in Python: 46 s for spring_chain); computed and stored again when the
+    file is missing or its times differ (delete the file after changing a reference)."""
+    path = STORED / f"{model['model']}.npz"
+    if path.exists():
+        d = np.load(path)
+        if d["t"].shape == t.shape and np.array_equal(d["t"], t):
+            n = len([k for k in d.files if k.startswith("w")])
+            return [(d[f"w{i}"], d[f"A{i}"], d[f"R{i}"]) for i in range(n)]
+    out = compare.reference(model, t)
+    STORED.mkdir(parents=True, exist_ok=True)
+    arrays = {"t": t}
+    for i, (w, A, R) in enumerate(out):
+        arrays.update({f"w{i}": w, f"A{i}": A, f"R{i}": R})
+    np.savez_compressed(path, **arrays)
+    return out
+
+
+@pytest.mark.skipif(not V2.exists(), reason="freedyn2_run not built")
+@pytest.mark.parametrize("model", MODELS, ids=lambda p: p.stem)
+def test_physics_against_the_reference(model, tmp_path):
+    """freedyn2 alone (no legacy build needed) within its bounds of the independent reference
+    (stored: stored_reference)."""
+    _, _, res = compare.run_v2(V2.resolve(), model.resolve(), tmp_path, 1, "v2")
+    V = compare.reference_errors(model, {"v2": res}, ref=stored_reference)["v2"]
+    assert V["omega_rel"] <= V2_TOL[model.stem], V
+    m = load_fds(model)
+    if m["joints"] or m["forces"]:
+        assert V["R_rel"] <= V2_TOL[model.stem], V
+    else:
+        assert V["R_rel"] < 1e-12, V  # free flight: R exact
+
+
+@needs_legacy
 @pytest.mark.parametrize("model", MODELS, ids=lambda p: p.stem)
 def test_same_physics_as_legacy(model):
     d = compare.main([str(model), "--level", "physics", "--legacy", str(LEGACY), "--v2", str(V2),

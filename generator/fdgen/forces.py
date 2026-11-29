@@ -374,7 +374,12 @@ def _bushing_element(force, b1, b2, names):
     (R1, A1), ground = b1, b2 is None
     K = _joint_frame(force)
     r = np.array(force.get("location", R1), dtype=float)
-    vec3 = lambda key: list(np.broadcast_to(np.asarray(force.get(key, 0.0), dtype=float), 3))
+    def vec3(key):
+        v = force.get(key, 0.0)
+        if isinstance(v, str):
+            raise ModelError(f"force {force.get('name')}: {key} of a bushing is a number or 3 numbers, not {v!r}")
+        return list(np.broadcast_to(np.asarray(v, dtype=float), 3))
+
     K1 = A1.T @ K
     if ground:
         x2, K2 = r, K

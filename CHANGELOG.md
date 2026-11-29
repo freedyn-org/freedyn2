@@ -5,6 +5,34 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+### Fixed
+
+- FMU: inputs the master changes between two communication steps restart the integrator at the
+  communication point (consistent accelerations for the new values). Before, the step after each
+  change started from the accelerations of the old inputs, a first-order error: an input signal
+  held over the communication steps was 5e-3 off at a model step of 1 ms (now 1.6e-4, second
+  order), and a constant input set only after the initialization (as many masters do) differed
+  from the run. Not with `newton: fixed`.
+- Contact: sticking with the smooth friction creeps, documented with its speed
+  `v_eps r / sqrt(1 - r^2)` (a box on a slope of 10 degrees: 2.6 m an hour) and what to do
+  about it (docs/reference/forces.md); a test checks the formula.
+- Malformed models, from fuzzing the examples (5500 mutations): each is a model error that says
+  what is wrong. Before, a section of the wrong type (`bodies: abc`, a shape that is a list)
+  failed before the schema with a Python message (`'str' object has no attribute 'values'`); NaN
+  and infinity (`.nan`, `.inf`, `1e999`) passed the schema's bounds and ran (a step, an end time,
+  a radius); a point name in a model without points failed as "could not convert string to
+  float"; a division by zero in a formula, a string as the stiffness of a bushing and unknown
+  names in a law were not `ModelError`s. The runtime itself never crashed or hung.
+
+### Added
+
+- FMU: reset (`fmi2Reset`, `fmi3Reset`), back to the state after the instantiation for the next
+  run (they returned an error, and some masters reset between runs).
+- `freedyn2 check` warns about a fixed step too long for the impacts of a contact (`contact_step`:
+  fewer than 10 steps across one, from the impact duration of the contact law at the speed of the
+  start). With such a step the impacts gain energy, silently: +7 % per bounce for the bouncing
+  ball at a step of 5 ms, +21 % at 20 ms; with friction the run may stop with Newton not converging.
+
 ## [0.1.0rc5] - 2026-11-28
 
 Release candidate with flexible bodies (Adams MTX, Nastran FE models with an own Craig-Bampton

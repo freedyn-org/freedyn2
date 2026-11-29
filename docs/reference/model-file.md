@@ -139,7 +139,8 @@ forces:
 
 - An input is **constant inside a step**, also inside its Newton iterations; the derivatives
   of the laws are exact for every value. A step in an input is a step in the force, so the
-  response is first order in the step size around it.
+  response is first order in the step size around it; in an [FMU](../fmu.md) the inputs change
+  at the communication points only, where the integrator restarts, and it stays second order.
 - The runtime sets them with `fd::System::set_input` (C++,
   [architecture](../architecture.md#runtime-inputs)); `freedyn2 run` with `--input NAME=VALUE`
   (a constant) or `--inputs FILE.csv` (over time, [command line](../cli.md#runtime-options)).

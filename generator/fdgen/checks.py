@@ -14,6 +14,7 @@ A finding: {"severity": "error" | "warning" | "info", "code", "message", "elemen
 """
 
 import csv
+import math
 import re
 from pathlib import Path
 
@@ -195,6 +196,45 @@ def _contact_start(model, f):
     if delta > 0.1 * r:
         return [finding("warning", "contact_deep", f"contact {f['name']}: {delta:.3g} m penetration at t = 0 "
                                                    f"({delta / r:.0%} of the radius): the bodies start overlapping",
+                        [f["name"]])]
+    return _contact_step(model, f, delta)
+
+
+def contact_duration(m, k, e, v):
+    """Duration of an undamped impact m d'' = -k d^e at the speed v: 2 I(e) d_max / v with the
+    largest penetration d_max = ((e + 1) m v^2 / (2 k))^(1/(e+1)) and I(e) = integral over [0, 1]
+    of 1 / sqrt(1 - x^(e+1)); Hertz (e = 1.5): 3.22 (m/k)^(2/5) v^(-1/5)."""
+    a = 1.0 / (e + 1.0)
+    integral = math.sqrt(math.pi) * math.gamma(1.0 + a) / math.gamma(0.5 + a)
+    return 2.0 * integral * ((e + 1.0) * m * v * v / (2.0 * k)) ** a / v
+
+
+def _contact_step(model, f, delta):
+    """A fixed step too long for the impacts of a contact: fewer than 10 steps across one (the
+    reference: 20 to 30) and the contact gains energy at every impact (+7 % per bounce of the
+    bouncing ball with a step of twice its impact). The impact speed: the relative speed at t = 0
+    and the fall from the gap under gravity, at least 1 m/s."""
+    solver = model.get("solver") or {}
+    if solver.get("adaptive") or not f.get("stiffness") or f["stiffness"] <= 0:
+        return []
+    bodies = model["bodies"]
+    masses = [bodies[b]["mass"] for b in (f["body1"], f.get("body2", "ground")) if b != "ground" and b in bodies]
+    if not masses or min(masses) <= 0:
+        return []
+    m = masses[0] if len(masses) == 1 else masses[0] * masses[1] / (masses[0] + masses[1])
+    vel = lambda b: np.asarray(bodies[b].get("velocity", [0.0, 0.0, 0.0]), dtype=float) if b in bodies else np.zeros(3)
+    v0 = float(np.linalg.norm(vel(f["body1"]) - vel(f.get("body2", "ground"))))
+    g = float(np.linalg.norm(model.get("gravity", [0.0, 0.0, 0.0])))
+    v = max(1.0, math.sqrt(v0 * v0 + 2.0 * g * max(0.0, -delta)))
+    e = f.get("exponent", 1.5)
+    if e <= 0:
+        return []
+    T = contact_duration(m, f["stiffness"], e, v)
+    h = solver.get("step", 0.0)
+    if h > T / 10:
+        return [finding("warning", "contact_step",
+                        f"contact {f['name']}: an impact at {v:.2g} m/s lasts about {T:.2g} s, {T / h:.2g} steps of "
+                        f"{h:g} s: the impacts gain energy; a step of {T / 25:.1g} s or adaptive: true",
                         [f["name"]])]
     return []
 

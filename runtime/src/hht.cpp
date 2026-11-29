@@ -359,6 +359,20 @@ void HhtIntegrator::initialize() {
   a_n_ = qdd_n_;  // pseudo-acceleration a_0 = qdd_0
 }
 
+void HhtIntegrator::restart() {
+  restore_accepted();
+  const int nx = sys_.nx(), nv = sys_.nv();
+  std::vector<double> b(nx), phi(nx), phid(nx);
+  ls_ic_->factorize(sys_.ic_system(b.data(), phi.data(), phid.data()));
+  ls_ic_->solve(b.data(), x_.data());
+  std::copy(x_.begin(), x_.begin() + nv, sys_.qdd.begin());
+  std::copy(x_.begin() + nv, x_.end(), sys_.lam.begin());
+  sys_.residual(c_, r_.data(), f_n_.data());  // f_n of the new loads (Negrut form)
+  qdd_n_ = sys_.qdd;
+  lam_n_ = sys_.lam;
+  a_n_ = qdd_n_;
+}
+
 void HhtIntegrator::save_accepted() {
   sys_.post_step();  // element state of the accepted state
   if (sys_.n_events()) sys_.events(g_n_);

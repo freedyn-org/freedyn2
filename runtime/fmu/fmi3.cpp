@@ -168,7 +168,12 @@ fmi3Status fmi3DoStep(fmi3Instance instance, fmi3Float64 currentCommunicationPoi
 
 fmi3Status fmi3EnterEventMode(fmi3Instance instance) { return unsupported(instance, "fmi3EnterEventMode"); }
 
-fmi3Status fmi3Reset(fmi3Instance instance) { return unsupported(instance, "fmi3Reset"); }
+fmi3Status fmi3Reset(fmi3Instance instance) {
+  return guarded(instance, "fmi3Reset", [](Instance& in) {
+    in.slave->reset();
+    return fmi3OK;
+  });
+}
 
 fmi3Status fmi3GetFloat32(fmi3Instance instance, const fmi3ValueReference valueReferences[], size_t nValueReferences, fmi3Float32 values[], size_t nValues) {
   return nValueReferences ? unsupported(instance, "fmi3GetFloat32") : fmi3OK;

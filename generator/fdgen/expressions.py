@@ -99,7 +99,10 @@ def translate(text, symbols, functions=None):
             return funcs[n.func.id](*[ev(a) for a in n.args])
         raise ExpressionError(f"unsupported construct {ast.dump(n)[:40]}... in {text!r}")
 
-    v = ev(_parse(text))
+    try:
+        v = ev(_parse(text))
+    except ZeroDivisionError:
+        raise ExpressionError(f"division by zero in {text!r} (with the values of its parameters)") from None
     if isinstance(v, str):
         raise ExpressionError(f"{text!r} is not a number")
     return ca.SX(v) if isinstance(v, float) else v

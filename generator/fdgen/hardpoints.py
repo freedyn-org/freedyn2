@@ -32,8 +32,25 @@ POINT_KEYS = {"bodies": ("position",), "joints": ("location",), "forces": ("poin
 ORIENTATION_KEYS = {section: ("orientation",) for section in ("bodies", "joints", "forces", "sensors", "measures")}
 
 
+def _no_names(model):
+    """A model without points and frames: a name where a point or a frame is expected is unknown."""
+    for table, what in ((POINT_KEYS, "point"), (ORIENTATION_KEYS, "frame")):
+        for section, keys in table.items():
+            entries = model.get(section)
+            if not isinstance(entries, dict):
+                continue
+            for element, entry in entries.items():
+                for key in keys if isinstance(entry, dict) else ():
+                    ref = entry.get(key)
+                    if isinstance(ref, str) and not ref.lstrip().startswith("="):
+                        raise ModelError(f"{section}.{element}.{key}: unknown {what} {ref!r} (the model defines no {what}s)")
+
+
 def _vec3(v, where):
-    a = np.asarray(v, dtype=float) if isinstance(v, list) and len(v) == 3 else None
+    try:
+        a = np.asarray(v, dtype=float) if isinstance(v, list) and len(v) == 3 else None
+    except (TypeError, ValueError):
+        a = None
     if a is None or not np.all(np.isfinite(a)):
         raise ModelError(f"{where}: {v!r} is not a point [x, y, z]")
     return a
@@ -181,7 +198,10 @@ def resolve(model):
     elements, points and frames using it, "body": the body that carries it (that of its first
     use in an element; None: none)}}). The model must have its formulas resolved; it is changed
     in place."""
-    if not isinstance(model, dict) or not (model.get("points") or model.get("frames")):
+    if not isinstance(model, dict):
+        return model, {}
+    if not (model.get("points") or model.get("frames")):
+        _no_names(model)
         return model, {}
     raw_points, raw_frames = model.get("points") or {}, model.get("frames") or {}
     if not isinstance(raw_points, dict) or not isinstance(raw_frames, dict):

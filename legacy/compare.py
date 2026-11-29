@@ -160,27 +160,37 @@ def compare(legacy_res, v2_res):
 HORIZON = {"dzhanibekov": 5.0, "double_pendulum": 3.0, "spring_chain": 2.0}
 
 
-def physics(fds, legacy_res, v2_res):
-    """Errors of both programs against the independent reference, at their own output times."""
+def reference_errors(fds, results, model=None, ref=None):
+    """Errors of runs (by name: results of read_v2_results / run_legacy) against the independent
+    reference, at their own output times, up to HORIZON: {name: {omega_rel, A, R_rel}}.
+    ref(model, t): the reference (default: references.reference; the tests read stored ones)."""
     from fdgen.fds import load_fds
 
-    model = load_fds(fds)
+    model = model or load_fds(fds)
+    ref = ref or reference
     t_max = HORIZON.get(fds.stem, np.inf)
-    d = {"horizon": None if np.isinf(t_max) else t_max}
-    cache = {}
-    for who, res in (("legacy", legacy_res), ("v2", v2_res)):
+    cache, out = {}, {}
+    for who, res in results.items():
         err_w = err_a = err_r = 0.0
         m = res["t"] <= t_max + 1e-9
         key = res["t"][m].tobytes()
         if key not in cache:  # same output times: one reference run
-            cache[key] = reference(model, res["t"][m])
-        for ref, b in zip(cache[key], res["bodies"]):
+            cache[key] = ref(model, res["t"][m])
+        for body_ref, b in zip(cache[key], res["bodies"]):
             b = {k: v[m] for k, v in b.items() if k != "id"}
-            w, A, R = ref
+            w, A, R = body_ref
             err_w = max(err_w, float(np.max(np.abs(b["omega_body"] - w)) / max(np.max(np.abs(w)), 1e-300)))
             err_a = max(err_a, float(np.max(np.abs(b["A"] - A))))
             err_r = max(err_r, float(np.max(np.abs(b["R"] - R)) / max(1.0, np.max(np.abs(R)))))
-        d[who] = {"omega_rel": err_w, "A": err_a, "R_rel": err_r}
+        out[who] = {"omega_rel": err_w, "A": err_a, "R_rel": err_r}
+    return out
+
+
+def physics(fds, legacy_res, v2_res):
+    """Errors of both programs against the independent reference, at their own output times."""
+    t_max = HORIZON.get(fds.stem, np.inf)
+    d = {"horizon": None if np.isinf(t_max) else t_max}
+    d.update(reference_errors(fds, {"legacy": legacy_res, "v2": v2_res}))
     (_, _, lok, _), (_, _, vok, _) = legacy_res["steps"], v2_res["steps"]
     d["steps"] = (int(lok.sum()), int(vok.sum()))
     return d
