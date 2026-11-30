@@ -24,6 +24,7 @@ EXAMPLES = {
     "driven_rotor": ("examples/driven_rotor.yaml", []),
     "parallelogram": ("examples/parallelogram.yaml", []),
     "bouncing_ball": ("examples/bouncing_ball.yaml", []),
+    "flex_pendulum": ("examples/flex_pendulum.yaml", ["--output-step", "0.01"]),
 }
 
 

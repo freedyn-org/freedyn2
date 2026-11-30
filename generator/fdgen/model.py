@@ -134,8 +134,14 @@ def _flex(name, b, base_dir):
                       f"{b['mass']:g} (density, units?)")
     c = data.center_of_mass()
     Jc = data.I7 - data.mass * (np.dot(c, c) * np.eye(3) - np.outer(c, c))
+    J, axes = np.linalg.eigh(Jc)
+    if np.linalg.det(axes) < 0:
+        axes[:, 2] *= -1
     b["mass"] = float(data.mass)
-    b["inertia"] = [float(max(x, 1e-12 * np.trace(Jc))) for x in np.linalg.eigvalsh(Jc)]
+    b["inertia"] = [float(max(x, 1e-12 * np.trace(Jc))) for x in J]
+    # where the principal inertia sits in the body frame (the center of mass is not its origin):
+    # the default shape of the body, the box of its inertia (fdgen.shapes.default_shapes)
+    flex["principal_frame"] = {"position": [float(x) for x in c], "orientation": shapes.euler_parameters(axes).tolist()}
     if "damping" not in flex:  # as Adams: 1 % / 10 % / 100 % below 100 Hz / below 1000 Hz / above
         flex["damping"] = default_damping(data.frequencies)
         flex["damping_default"] = True
@@ -637,14 +643,14 @@ def spline_lines(calls):
 
 
 def data_files(model_path):
-    """Relative paths of the data files a model file reads (crg, crg_friction, tir, file, data)
-    that exist next to it."""
+    """Relative paths of the data files a model file reads (crg, crg_friction, tir, file, data, and
+    of flexible bodies fem, modal, stl) that exist next to it."""
     found = []
 
     def walk(x):
         if isinstance(x, dict):
             for k, v in x.items():
-                if k in ("crg", "crg_friction", "tir", "file", "data") and isinstance(v, str):
+                if k in ("crg", "crg_friction", "tir", "file", "data", "fem", "modal", "stl") and isinstance(v, str):
                     p = Path(v)
                     if not p.is_absolute() and ".." not in p.parts and (model_path.parent / p).is_file():
                         found.append(p)

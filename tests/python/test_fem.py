@@ -317,3 +317,64 @@ def test_sturm_count_of_the_modes(tmp_path, modal_tool):
         reduce(a, [], 8, tool=modal_tool)      # free: 6 rigid body modes and the pair
     with pytest.warns(UserWarning, match="one of 2 equal eigenvalues .* ask for 4 modes"):
         reduce(a, [1001], 3, tool=modal_tool)
+
+
+def test_rod_has_its_rotary_inertia(modal_tool):
+    """A rod of beam elements (CBAR, PBARL ROD: examples/data/flex_rod.bdf, steel, 1 m, r = 5 mm):
+    the invariants carry the rotary inertia of the cross section. Quadrature points on the axis
+    alone gave no inertia about the axis (I7 singular: a rod on a hinge spun about its axis and the
+    run broke down); with the section the inertia tensor is that of the cylinder."""
+    from conftest import ROOT
+
+    a = assemble(read_nastran(ROOT / "examples" / "data" / "flex_rod.bdf"))
+    d = reduce(a, [1, 21], 6, tool=modal_tool)
+    r, Lr = 0.005, 1.0
+    m = 7850.0 * np.pi * r * r * Lr
+    assert d.mass == pytest.approx(m, rel=1e-12)
+    c = d.center_of_mass()
+    assert c == pytest.approx([Lr / 2, 0, 0], abs=1e-12)
+    Jc = d.I7 - m * (c @ c * np.eye(3) - np.outer(c, c))
+    assert np.diag(Jc) == pytest.approx([m * r * r / 2, m * (Lr * Lr / 12 + r * r / 4), m * (Lr * Lr / 12 + r * r / 4)],
+                                        rel=1e-10)
+    # mass-normalized modes: the torsion mode (no translation of the axis) had I6 = 0; the section's
+    # rotary inertia of bending is not in the consistent mass (Euler-Bernoulli), so the bending
+    # modes differ from 1 by the order of (r / wavelength)^2 (0.6 % for the mode at 1.2 kHz)
+    assert np.diag(d.I6).min() > 1 - 1e-9  # the torsion mode has its mass (it had 0)
+    assert np.allclose(d.I6, np.eye(d.nm), atol=1e-2)
+    assert np.allclose(d.I5, -d.I5.transpose(2, 1, 0), atol=1e-9 * np.abs(d.I5).max())
+    assert np.allclose(d.I9, d.I9.transpose(1, 0, 3, 2), atol=1e-9 * np.abs(d.I9).max())
+
+
+def test_default_box_of_a_flexible_body(tmp_path, monkeypatch):
+    """A flexible body without shapes is drawn as the box of its inertia at its center of mass
+    along its principal axes, not at the origin of its body frame (the rod of examples/
+    flex_pendulum.yaml: frame at the hinge, x = 0; center at x = 0.5). A rod along z keeps its
+    long side along z (the principal moments were sorted without their axes)."""
+    import shutil
+
+    from fdgen.model import load_yaml, validate
+    from fdgen.geometry import rotation_matrix
+    from fdgen.shapes import default_shapes
+    from conftest import ROOT
+
+    monkeypatch.setenv("FREEDYN2_HOME", str(tmp_path / "home"))
+    (tmp_path / "data").mkdir()
+    shutil.copy(ROOT / "examples" / "data" / "flex_rod.bdf", tmp_path / "data")
+    m = load_yaml(ROOT / "examples" / "flex_pendulum.yaml")
+    box = default_shapes(validate(m, tmp_path))["rod"][0]
+    assert box["position"] == pytest.approx([0.5, 0, 0], abs=1e-9)
+    A = rotation_matrix(np.array(box["orientation"]))
+    assert abs(A[:, int(np.argmax(box["size"]))] @ [1, 0, 0]) == pytest.approx(1.0)  # long side along the rod
+
+    bdf = (tmp_path / "data" / "flex_rod.bdf").read_text().splitlines()  # the rod along z
+    zrod = [",".join([f[0], f[1], f[2], "0.0", "0.0", f[3]]) if f[0] == "GRID" else
+            ",".join(f[:5] + ["1.0", "0.0", "0.0"]) if f[0] == "CBAR" else ",".join(f)
+            for f in (line.split(",") for line in bdf)]
+    (tmp_path / "data" / "z_rod.bdf").write_text("\n".join(zrod) + "\n")
+    m = load_yaml(ROOT / "examples" / "flex_pendulum.yaml")
+    m["bodies"]["rod"]["flex"]["fem"] = "data/z_rod.bdf"
+    m["joints"] = {}
+    box = default_shapes(validate(m, tmp_path))["rod"][0]
+    assert box["position"] == pytest.approx([0, 0, 0.5], abs=1e-9)
+    A = rotation_matrix(np.array(box["orientation"]))
+    assert abs(A[:, int(np.argmax(box["size"]))] @ [0, 0, 1]) == pytest.approx(1.0)

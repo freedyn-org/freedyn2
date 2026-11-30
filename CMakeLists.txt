@@ -256,7 +256,7 @@ if(SKBUILD)
     install(IMPORTED_RUNTIME_ARTIFACTS ${FD_SHARED_DEPS} RUNTIME DESTINATION fdgen/bin LIBRARY DESTINATION fdgen/bin)
   endif()
   install(DIRECTORY schema/ DESTINATION fdgen/schema)
-  install(DIRECTORY examples/ DESTINATION fdgen/examples PATTERN "__pycache__" EXCLUDE)
+  install(DIRECTORY examples/ DESTINATION fdgen/examples PATTERN "__pycache__" EXCLUDE PATTERN "cms" EXCLUDE)
   install(FILES LICENSE NOTICE DESTINATION fdgen)
   # licenses of what the wheel contains besides FreeDyn: OpenCRG (compiled in), SuiteSparse
   # (the KLU libraries, from tools/build_deps.py), three.js (with the viewer)

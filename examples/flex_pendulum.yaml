@@ -1,0 +1,21 @@
+# A flexible pendulum: a steel rod (1 m, radius 5 mm) from a Nastran FE model of beam elements,
+# reduced by freedyn2 itself (Craig-Bampton, the hinge and the free end as interface nodes).
+# It falls from horizontal, swings and bends; the viewer magnifies the deformation (View,
+# deformation). The reduction is kept in cms/ next to the model, so later runs start at once.
+model: flex_pendulum
+gravity: [0, 0, -9.81]
+bodies:
+  rod:
+    flex:
+      fem: data/flex_rod.bdf   # GRID, CBAR, PBARL ROD, MAT1 in SI units, in global coordinates
+      interfaces: [1, 21]      # node 1 at x = 0 (hinge), node 21 at x = 1 m (free end)
+      modes: 6                 # fixed-interface modes kept besides the interface modes
+      damping: 0.02            # modal damping ratio
+joints:
+  hinge:
+    type: revolute
+    body1: rod
+    node: 1                    # at node 1 of the FE model
+    # Joint frame: the revolute joint turns about its z axis; rotate it onto global y.
+    orientation: [0.7071067811865476, -0.7071067811865476, 0, 0]
+solver: {type: HHT, rho_inf: 0.8, end_time: 3.0, step: 1.0e-4, output_step: 5.0e-3}

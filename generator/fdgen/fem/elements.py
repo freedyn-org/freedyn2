@@ -234,14 +234,31 @@ def beam_matrices(XA, XB, v, E, nu, rho, A, Iy, Iz, J, shear=None, nq=4):
         T[:, 3 * b:3 * b + 3, 3 * b:3 * b + 3] = R
     K = np.einsum("eji,ejk,ekl->eil", T, k, T, optimize=True)
     M = np.einsum("eji,ejk,ekl->eil", T, m, T, optimize=True)
-    # quadrature along the axis for the invariants: translation (local) by linear / Hermite shapes
+    # Quadrature for the invariants: at each station along the axis four points of the cross
+    # section, (0, +-cy, 0) and (0, 0, +-cz) with a quarter of the mass each, cy = sqrt(2 Iz / A),
+    # cz = sqrt(2 Iy / A): the same mass and center as the axis, and the second moments of the
+    # section, so the section's rotary inertia is in the invariants (points on the axis alone have
+    # none about it: a rod had no inertia about its axis, and a free rod spun up). The section
+    # moves rigidly: u = u_axis + theta x o, the axis by linear / Hermite shapes, theta by the
+    # linear torsion and the slopes of the Hermite shapes.
     s, ws = gauss(nq)
+    Lc = L[:, None]
     H = np.zeros((ne, nq, 3, 12))
     h1, h2, h3, h4 = 1 - 3 * s ** 2 + 2 * s ** 3, (s - 2 * s ** 2 + s ** 3), 3 * s ** 2 - 2 * s ** 3, (-s ** 2 + s ** 3)
     H[:, :, 0, 0], H[:, :, 0, 6] = 1 - s, s
-    H[:, :, 1, 1], H[:, :, 1, 5], H[:, :, 1, 7], H[:, :, 1, 11] = h1, h2 * L[:, None], h3, h4 * L[:, None]
-    H[:, :, 2, 2], H[:, :, 2, 4], H[:, :, 2, 8], H[:, :, 2, 10] = h1, -h2 * L[:, None], h3, -h4 * L[:, None]
-    Hg = np.einsum("eja,eqjk,ekl->eqal", R, H, T, optimize=True)  # global translation from global dofs
-    x = XA[:, None, :] + s[None, :, None] * d[:, None, :]
-    wq = (rho * A * L)[:, None] * ws[None, :]
+    H[:, :, 1, 1], H[:, :, 1, 5], H[:, :, 1, 7], H[:, :, 1, 11] = h1, h2 * Lc, h3, h4 * Lc
+    H[:, :, 2, 2], H[:, :, 2, 4], H[:, :, 2, 8], H[:, :, 2, 10] = h1, -h2 * Lc, h3, -h4 * Lc
+    d1, d2, d3, d4 = -6 * s + 6 * s ** 2, 1 - 4 * s + 3 * s ** 2, 6 * s - 6 * s ** 2, -2 * s + 3 * s ** 2
+    Th = np.zeros((ne, nq, 3, 12))  # local rotation of the section
+    Th[:, :, 0, 3], Th[:, :, 0, 9] = 1 - s, s                                       # torsion
+    Th[:, :, 1, 2], Th[:, :, 1, 4], Th[:, :, 1, 8], Th[:, :, 1, 10] = -d1 / Lc, d2, -d3 / Lc, d4  # -dw/dx
+    Th[:, :, 2, 1], Th[:, :, 2, 5], Th[:, :, 2, 7], Th[:, :, 2, 11] = d1 / Lc, d2, d3 / Lc, d4    # dv/dx
+    cy, cz = np.sqrt(2 * Iz / A), np.sqrt(2 * Iy / A)
+    offsets = np.array([[0, cy, 0], [0, -cy, 0], [0, 0, cz], [0, 0, -cz]], float)
+    skew = lambda o: np.array([[0, -o[2], o[1]], [o[2], 0, -o[0]], [-o[1], o[0], 0]])
+    Hp = np.concatenate([H - np.einsum("ab,eqbk->eqak", skew(o), Th) for o in offsets], axis=1)  # (ne, 4 nq, 3, 12)
+    Hg = np.einsum("eja,eqjk,ekl->eqal", R, Hp, T, optimize=True)  # global translation from global dofs
+    axis = XA[:, None, :] + s[None, :, None] * d[:, None, :]
+    x = np.concatenate([axis + np.einsum("eja,j->ea", R, o)[:, None, :] for o in offsets], axis=1)
+    wq = np.tile((rho * A * L)[:, None] * ws[None, :] / 4, (1, 4))
     return K, M, (x, wq, Hg)
