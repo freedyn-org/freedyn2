@@ -100,7 +100,9 @@ def default_shapes(model):
             c = np.sqrt(0.5)
             out[name] = [{"type": "cylinder", "radius": r, "length": w, "position": [0.0, 0.0, 0.0],
                           "orientation": [c, -c, 0.0, 0.0], "color": "#303030"}]
-        else:
+        else:  # at the center of mass along the principal axes (flexible bodies: not the body frame)
+            frame = (b.get("flex") or {}).get("principal_frame") or {}
             out[name] = [{"type": "box", "size": inertia_box(b["mass"], b["inertia"]),
-                          "position": [0.0, 0.0, 0.0], "orientation": [1.0, 0.0, 0.0, 0.0]}]
+                          "position": frame.get("position", [0.0, 0.0, 0.0]),
+                          "orientation": frame.get("orientation", [1.0, 0.0, 0.0, 0.0])}]
     return out

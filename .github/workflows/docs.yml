@@ -33,7 +33,7 @@ jobs:
       - name: Build the runtime
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFD_BUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DPython3_EXECUTABLE="$(which python)"
-          cmake --build build -j --target freedyn2_run freedyn2_road
+          cmake --build build -j --target freedyn2_run freedyn2_road freedyn2_modal  # modal: the reduction of flex_pendulum
       - name: Live examples
         run: python tools/docs_examples.py
       - name: Build the site

@@ -94,6 +94,27 @@ rolling; every bounce loses a part of the energy. The runtime locates each impac
 
 `freedyn2 examples bouncing_ball`
 
+## Flexible pendulum
+
+A steel rod, 1 m long and 5 mm in radius, falls from horizontal on a hinge, swings and bends:
+a [flexible body](reference/bodies.md#flexible-bodies) from a Nastran FE model of 20 beam
+elements (`data/flex_rod.bdf`), which freedyn2 reduces itself (Craig-Bampton, the hinge and the
+free end as interface nodes, 6 more modes; first bending at 46 Hz). The joint sits at a node of
+the FE model (`node: 1`). The reduction is kept in `cms/` next to the model, so later runs start
+at once. The minimal form of a flexible body:
+
+```yaml
+bodies:
+  rod:
+    flex: {fem: data/flex_rod.bdf, interfaces: [1, 21], modes: 6, damping: 0.02}
+joints:
+  hinge: {type: revolute, body1: rod, node: 1, orientation: [0.7071, -0.7071, 0, 0]}
+```
+
+<iframe src="LIVE/flex_pendulum.html" width="100%" height="620" loading="lazy" style="border:1px solid #8884;border-radius:6px"></iframe>
+
+`freedyn2 examples flex_pendulum`
+
 ## More
 
 `freedyn2 examples` lists the others: the pendulum of [Getting started](getting-started.md),

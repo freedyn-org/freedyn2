@@ -10,6 +10,9 @@ __pycache__/
 # tire data sets (.tir) stay outside the repository (FREEDYN2_TIR)
 *.tir
 
+# reductions of flexible bodies kept next to the example models (freedyn2 makes them again)
+examples/cms/
+
 # documentation: generated live examples, the built site
 docs/live/
 site/

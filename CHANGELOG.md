@@ -5,6 +5,24 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+### Fixed
+
+- Flexible bodies from beam elements (CBAR, PBARL ROD): the inertia invariants were integrated
+  over points on the axis only, so the cross section had no rotary inertia. A rod had no inertia
+  about its axis (singular), its torsion modes no modal mass, and a rod on a hinge spun about its
+  axis until the run broke down. The invariants now integrate over four points of each section,
+  moving with the section's rotation: the inertia tensor is that of the cylinder.
+- Flexible bodies without shapes: the box of their inertia is drawn at the center of mass along
+  the principal axes. It was drawn at the origin of the body frame (a rod hinged at its end was
+  drawn half beyond the hinge) and along the body axes in the order of the sorted moments.
+- `freedyn2 examples` (and the app) copy the FE model, modal data and STL a flexible body reads
+  (`fem`, `modal`, `stl`); the viewer runs again when one of them changes.
+
+### Added
+
+- Example `flex_pendulum`: a steel rod from a Nastran FE model of beam elements on a hinge, the
+  minimal flexible body (docs: Examples).
+
 ## [0.1.0rc5] - 2026-11-29
 
 Release candidate with flexible bodies (Adams MTX, Nastran FE models with an own Craig-Bampton
