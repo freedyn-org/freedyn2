@@ -115,6 +115,30 @@ joints:
 
 `freedyn2 examples flex_pendulum`
 
+## Rigid to flex: a bar from its STL
+
+A steel bar, 300 x 30 x 10 mm, hung on a hinge at its end face: the same model as a rigid body,
+plus one line `flex: {material: steel, mesh_size: 0.006}`. freedyn2 meshes the STL with
+tetrahedra (Netgen, `pip install "freedyn2[fem]"`), puts a spider on the end face for the hinge
+and reduces the mesh (Craig-Bampton, 6 modes; in about 3 s, kept in `cms/`). Mass and inertia
+then come from the mesh; the viewer draws the deformed surface (*deformation* magnifies it).
+
+```yaml
+bodies:
+  bar:
+    mass: 0.7065
+    inertia: [5.89e-5, 5.305e-3, 5.352e-3]
+    position: [0.15, 0, 0]
+    shapes: [{type: mesh, file: data/flex_bar.stl, position: [0, 0, 0]}]  # STL in global coordinates
+    flex: {material: steel, mesh_size: 0.006, modes: 6, damping: 0.02}
+joints:
+  hinge: {type: revolute, body1: bar, location: [0, 0, 0], orientation: [0.7071, -0.7071, 0, 0]}
+```
+
+<iframe src="LIVE/flex_bar.html" width="100%" height="620" loading="lazy" style="border:1px solid #8884;border-radius:6px"></iframe>
+
+`freedyn2 examples flex_bar`
+
 ## More
 
 `freedyn2 examples` lists the others: the pendulum of [Getting started](getting-started.md),

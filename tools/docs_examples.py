@@ -25,6 +25,7 @@ EXAMPLES = {
     "parallelogram": ("examples/parallelogram.yaml", []),
     "bouncing_ball": ("examples/bouncing_ball.yaml", []),
     "flex_pendulum": ("examples/flex_pendulum.yaml", ["--output-step", "0.01"]),
+    "flex_bar": ("examples/flex_bar.yaml", ["--output-step", "0.01"]),  # meshes its STL: netgen
 }
 
 

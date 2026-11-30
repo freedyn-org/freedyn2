@@ -20,6 +20,7 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Example `flex_bar`: rigid to flex, a steel bar meshed from its STL on a hinge (docs: Examples).
 - Example `flex_pendulum`: a steel rod from a Nastran FE model of beam elements on a hinge, the
   minimal flexible body (docs: Examples).
 
