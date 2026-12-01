@@ -121,7 +121,7 @@ computed motion (not a difference quotient).
 import freedyn2
 
 fit = freedyn2.identify(
-    "quarter_car.yaml",
+    "quarter_car.fd2",
     {"k_spring": (1000, None), "c_damper": (10, None)},        # names or paths, (lower, upper) bounds
     {"body.R_z": "measured.csv:z_body", "wheel.R_z": "measured.csv:z_wheel"},
     weight=1e4, end_time=1.5)

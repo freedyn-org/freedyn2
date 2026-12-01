@@ -377,7 +377,7 @@ def oscillator(tmp_path_factory):
     _program()
     d = tmp_path_factory.mktemp("oscillator")
     root = Path(__file__).resolve().parents[2]
-    fdm, model, _ = cli.build(root / "examples" / "input_oscillator.yaml", d)
+    fdm, model, _ = cli.build(root / "examples" / "input_oscillator.fd2", d)
     assert adjoint.generate_adjoint_plugin(model, d).is_file()
     fdm.write_text(fdm.read_text().replace("newton_tol 1e-10", "newton_tol 1e-15"))
     t = np.linspace(0, 1, 11)

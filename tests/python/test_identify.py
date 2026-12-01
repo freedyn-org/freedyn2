@@ -41,7 +41,7 @@ def test_failed_evaluation_is_a_too_long_step():
 
 @pytest.fixture(scope="module")
 def quarter_car(tmp_path_factory):
-    """The quarter car (examples/quarter_car.yaml, 1.5 s) and measurements of it made with
+    """The quarter car (examples/quarter_car.fd2, 1.5 s) and measurements of it made with
     k_spring = 30000, c_damper = 1500, written at every step (no interpolation error)."""
     import freedyn2
     from fdgen import adjoint, cli
