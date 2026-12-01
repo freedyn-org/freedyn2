@@ -5,6 +5,14 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+## [0.1.0rc6] - 2026-12-01
+
+Release candidate with model files of their own extension, `.fd2` (YAML as before; `.yaml` and
+`.yml` are still read), associated with freedyn2 by the Windows installer, and with rotary inertia
+for flexible bodies of beam elements. The feature set of 0.1.0: from here on only fixes until the
+release. Not signed: Windows SmartScreen warns on the first start; check the download against
+SHA256SUMS.
+
 ### Changed
 
 - Model files end in **`.fd2`** (the content is YAML as before). The extension tells model files
