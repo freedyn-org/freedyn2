@@ -30,6 +30,10 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Assistant tools (MCP) of the discrete adjoint: `sensitivities` (d cost / d value of any number of
+  numbers from one run forward and backward, ranked), `identify` (fit to measured curves; the model
+  with the fitted values as a run) and `optimal_control` (inputs over time, time-optimal with an end
+  condition; the controls as an inputs file and the run driven by them).
 - Time-optimal control: `optimal_control(..., end=(channel, value), time_weight=1)` ends the cost where
   a channel first crosses a value (a finish line; interpolated between the steps, its change with the
   controls in the gradient) and weighs that time; `("penalty", channel, weight, lower, upper[,
