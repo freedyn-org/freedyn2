@@ -20,6 +20,11 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- A new model: the start page of the app has **new model** (an empty model file of the name given,
+  in the folder of the examples, opened), and the viewer takes an empty model file as a new model.
+  It said `schema: None is not of type 'object'` in red and kept the editor closed; now a note
+  says what to do and the editor opens with a pendulum named after the file.
+- Example `flex_bar`: rigid to flex, a steel bar meshed from its STL on a hinge (docs: Examples).
 - Example `flex_pendulum`: a steel rod from a Nastran FE model of beam elements on a hinge, the
   minimal flexible body (docs: Examples).
 

@@ -1,0 +1,22 @@
+# Rigid to flex: a steel bar (300 x 30 x 10 mm) from its STL, made flexible by freedyn2: it
+# meshes the STL with tetrahedra (Netgen: pip install "freedyn2[fem]") and reduces it
+# (Craig-Bampton). Hung on a hinge at its end face, it falls from horizontal, swings and bends
+# about its thin side; the viewer draws the deformed surface (View, deformation: magnify it).
+# Without flex: the same model as a rigid body. The reduction is kept in cms/ next to the model.
+model: flex_bar
+gravity: [0, 0, -9.81]
+bodies:
+  bar:
+    mass: 0.7065                                   # as rigid body; the flexible one takes it from the mesh
+    inertia: [5.89e-5, 5.305e-3, 5.352e-3]
+    position: [0.15, 0, 0]                         # center of mass
+    shapes: [{type: mesh, file: data/flex_bar.stl, position: [0, 0, 0]}]  # STL in global coordinates (m)
+    flex: {material: steel, mesh_size: 0.006, modes: 6, damping: 0.02}
+joints:
+  hinge:
+    type: revolute
+    body1: bar
+    location: [0, 0, 0]                            # the middle of the end face: its spider takes the face
+    # Joint frame: the revolute joint turns about its z axis; rotate it onto global y.
+    orientation: [0.7071067811865476, -0.7071067811865476, 0, 0]
+solver: {type: HHT, rho_inf: 0.8, end_time: 2.0, step: 2.0e-4, output_step: 5.0e-3}

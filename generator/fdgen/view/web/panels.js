@@ -288,7 +288,7 @@ export class Panels {
     // not computed: tuned values (Enter computes them), or the model file changed in the editor
     // and not saved (Ctrl+S saves and simulates); the tuned values first
     const dirty = this.dirty(), file = !dirty && !!(this.v.fileDirty && this.v.fileDirty());
-    const running = s.status === "simulating", failed = s.status === "error";
+    const running = s.status === "simulating", failed = s.status === "error", empty = s.status === "empty";
     const kind = dirty || file ? "pending" : running ? "running" : failed ? "failed" : "current";
     const was = document.body.className;
     document.body.classList.toggle("stale", dirty || file || running);
@@ -300,7 +300,7 @@ export class Panels {
     const p = s.progress, pct = running && p && p.end > 0 ? Math.min(100, Math.round((100 * p.t) / p.end)) : 0;
     // an element renamed by hand in the file (found by its id), references to the old name left
     const ren = !dirty && !file && !running && (s.renames || [])[0];
-    const key = `${kind}|${file}|${n}|${pct}|${!!p}|${ren ? `${ren.section}:${ren.old}:${ren.new}` : ""}`;
+    const key = `${kind}|${empty}|${file}|${n}|${pct}|${!!p}|${ren ? `${ren.section}:${ren.old}:${ren.new}` : ""}`;
     if (this.stateKey === key) return;
     this.stateKey = key;
     box.className = kind;
@@ -312,7 +312,7 @@ export class Panels {
       : running ? (p ? `<span>computing ${pct} %</span><span class="bar" style="width:${pct}%"></span>` : "<span>preparing model …</span>")
       : ren ? `<span>${esc(ren.old)} is now ${esc(ren.new)}: ${ren.references} reference${ren.references === 1 ? "" : "s"} left</span>` +
         `<button class="go" title="the references to ${esc(ren.old)} in the model file">Update</button>`
-      : failed ? '<span>error</span>' : "<span>up to date</span>");
+      : failed ? '<span>error</span>' : empty ? "<span>new model</span>" : "<span>up to date</span>");
     if (dirty) {
       box.querySelector(".go").addEventListener("click", () => this.compute());
       box.querySelector(".discard").addEventListener("click", () => this.edit({ ...this.overrides }));

@@ -132,6 +132,21 @@ def test_open_by_path_and_upload(app, tmp_path):
     assert wait_ready(app, 2)["status"] == "ready"
 
 
+def test_new_model(app, tmp_path):
+    """new model: an empty model file <name>.yaml in the folder, opened; the viewer has it as a new
+    model (status empty, no error); an existing file is kept and is an error."""
+    code, r = request(app.url() + "api/app/new", {"name": "crane", "folder": str(tmp_path / "models")})
+    assert code == 200 and Path(r["path"]) == tmp_path / "models" / "crane.yaml"
+    assert Path(r["path"]).read_text(encoding="utf-8") == ""
+    t0 = time.time()
+    while (state := request(app.url(r["id"]) + "api/state")[1])["status"] == "loading" and time.time() - t0 < 30:
+        time.sleep(0.1)
+    assert state["status"] == "empty" and state["error"] == ""
+    code, err = request(app.url() + "api/app/new", {"name": "crane.yaml", "folder": str(tmp_path / "models")})
+    assert code == 400 and "exists already" in err["error"]
+    assert request(app.url() + "api/app/new", {"name": "crane<2>", "folder": str(tmp_path)})[0] == 400
+
+
 def test_only_its_own_pages(app):
     """POSTs from another origin, and requests for another host name (DNS rebinding), are refused."""
     code, _ = request(app.url() + "api/app/open", {"path": "x.yaml"}, {"Origin": "http://evil.example"})

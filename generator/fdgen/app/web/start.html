@@ -116,6 +116,11 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 14px 18px; color: var(--m
         <div class="drop" id="drop">drop a model file here, or <label class="link">choose one<input type="file" id="upload" accept=".yaml,.yml,.fds" hidden></label>
           <div class="small prose">(a copy is opened; files it reads – meshes, roads – must be given by path)</div></div>
       </div>
+      <h2 style="margin-top: 14px">new model</h2>
+      <div class="row nowrap"><input type="text" id="new-name" value="my_model" spellcheck="false" title="the name of the model file (.yaml)">
+        <button id="new-model">new model</button></div>
+      <div class="hint">An empty model file of this name in the folder of the examples (right), opened in the viewer:
+        its editor starts it as a pendulum to change.</div>
       <div class="hint warn" id="no-runtime" hidden>freedyn2_run was not found: models are shown at t = 0, without simulation.</div>
     </section>
     <section>

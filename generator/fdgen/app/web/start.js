@@ -160,6 +160,15 @@ drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.ad
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files[0]); });
 
+async function newModel() {
+  const name = $("new-name").value.trim() || "my_model";
+  busy(`creating ${name} …`);
+  try { opened(await post("/api/app/new", { name, folder: $("folder").value.trim() })); }
+  catch (e) { busy(""); showError(e.message); }
+}
+$("new-model").addEventListener("click", newModel);
+$("new-name").addEventListener("keydown", (e) => { if (e.key === "Enter") newModel(); });
+
 window.addEventListener("pageshow", () => { busy(""); loadRecent(); });  // back from a viewer
 get("/api/app/examples").then((e) => { examples = e; drawExamples(); });
 loadRecent();
