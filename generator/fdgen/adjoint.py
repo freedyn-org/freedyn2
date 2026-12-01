@@ -1,0 +1,174 @@
+"""Derivatives for the discrete adjoint method, derived from an element type's own functions.
+
+The discrete adjoint method (Lauss, Oberpeilsteiner, Steiner, Nachbagauer: The discrete adjoint
+gradient computation for optimization problems in multibody dynamics) differentiates the
+time integration scheme itself: the gradient of a cost functional of the computed solution
+with respect to parameters and inputs, exact for the discrete solution. Going backwards in time
+it needs, per step, a solve with the transposed iteration matrix and the transposed partial
+derivatives of the residual, of the configuration update and of the output channels, each
+multiplied by an adjoint vector (vector-Jacobian products, the reverse mode of CasADi).
+
+This module derives those products from the functions every element type already has (res,
+update, out): it does not change an element builder, the roles of the registry (fdgen.lagrange
+ROLES) or its layout (fdgen.codegen.REGISTRY_ABI), so the forward simulation is not touched. The
+adjoint functions go into C files and a registry of their own (fd_adjoint_registry), which only
+the adjoint program links.
+
+All derivatives are taken with respect to the *stored* coordinates q (for a Lie group body
+position and unit quaternion), not the tangent space. The time integration computes the
+configuration with the element's update function, q_n+1 = update(q_n, incr), so the chain rule
+through update and res in stored coordinates is the exact derivative of the map the runtime
+evaluates; the Lie group needs nothing else (dr/dq update_incr = dr/ddelta T(incr), the iteration
+matrix).
+
+Roles (all optional per element type, empty when the function they derive from is absent):
+
+  adj_res(q, qd, qdd, lam, p, coef, incr, t, mu) -> q_bar, qd_bar, qdd_bar, lam_bar, p_bar, t_bar
+      (dr/dz)^T mu for each input z of res (r: first output, the scaled residual)
+  adj_ic(q, qd, qdd, lam, p, coef, incr, t, nu) -> q_bar, qd_bar, p_bar, t_bar
+      (de/dz)^T nu with e = A [qdd; lam] - b, the consistent accelerations at the initial state
+  adj_update(q_n, incr, w) -> q_n_bar, incr_bar
+      (d update/dq_n)^T w, (d update/d incr)^T w
+  adj_out(q, qd, qdd, p, t, w) -> q_bar, qd_bar, qdd_bar, p_bar, t_bar
+      (dy/dz)^T w with y all output channels of out, stacked in their order (dense)
+
+  python -m fdgen.adjoint -o DIR        C code of all library element types and the registry
+"""
+
+import argparse
+from pathlib import Path
+
+import casadi as ca
+
+ROLES = ("adj_res", "adj_ic", "adj_update", "adj_out")
+# Layout version of fd_adjoint_type (the order of ROLES); independent of FD_REGISTRY_ABI.
+ADJOINT_ABI = 1
+
+
+def _vjp(outputs, ins, names, w):
+    """(d outputs / d ins_k)^T w for every input k, and the output names <input>_bar."""
+    s = ca.dot(w, outputs)
+    return [ca.gradient(s, z) if z.numel() else ca.SX(0, 1) for z in ins], [n + "_bar" for n in names]
+
+
+def adjoint_functions(name, elem):
+    """{role: casadi.Function} of the adjoint roles of the element type `name` (ElementFunctions)."""
+    funs = {}
+    pre = f"fd_{name}_"
+    res = elem.funs.get("res")
+    if res is not None:
+        ins = res.sx_in()
+        r = res.call(ins)[0]
+        mu = ca.SX.sym("mu", r.numel())
+        names = res.name_in()
+        keep = [k for k, n in enumerate(names) if n in ("q", "qd", "qdd", "lam", "p", "t")]
+        outs, out_names = _vjp(r, [ins[k] for k in keep], [names[k] for k in keep], mu)
+        funs["adj_res"] = ca.Function(pre + "adj_res", ins + [mu], outs, names + ["mu"], out_names)
+    ic = elem.funs.get("ic")
+    if ic is not None:
+        # consistent accelerations A [qdd; lam] = b at the initial state: e = A x - b
+        ins = ic.sx_in()
+        names = ic.name_in()
+        A, b = ic.call(ins)[0:2]
+        x = ca.vertcat(ins[names.index("qdd")], ins[names.index("lam")])
+        e = ca.mtimes(A, x) - b
+        nu = ca.SX.sym("nu", e.numel())
+        keep = [k for k, n in enumerate(names) if n in ("q", "qd", "p", "t")]
+        outs, out_names = _vjp(e, [ins[k] for k in keep], [names[k] for k in keep], nu)
+        funs["adj_ic"] = ca.Function(pre + "adj_ic", ins + [nu], outs, names + ["nu"], out_names)
+    upd = elem.funs.get("update")
+    if upd is not None:
+        ins = upd.sx_in()
+        q = upd.call(ins)[0]
+        w = ca.SX.sym("w", q.numel())
+        outs, out_names = _vjp(q, ins, upd.name_in(), w)
+        funs["adj_update"] = ca.Function(pre + "adj_update", ins + [w], outs, upd.name_in() + ["w"], out_names)
+    out = elem.funs.get("out")
+    if out is not None and out.n_out():
+        ins = out.sx_in()
+        y = ca.vertcat(*[ca.densify(ca.vec(o)) for o in out.call(ins)])
+        w = ca.SX.sym("w", y.numel())
+        outs, out_names = _vjp(y, ins, out.name_in(), w)
+        funs["adj_out"] = ca.Function(pre + "adj_out", ins + [w], outs, out.name_in() + ["w"], out_names)
+    return funs
+
+
+_REGISTRY_H = """\
+/* Generated by fdgen.adjoint. Do not edit. */
+#ifndef FD_ADJOINT_REGISTRY_H
+#define FD_ADJOINT_REGISTRY_H
+
+#include "fd_registry.h"
+{includes}
+
+/* Layout version of fd_adjoint_type and the role order. */
+#define FD_ADJOINT_ABI "{abi}"
+
+#ifdef __cplusplus
+extern "C" {{
+#endif
+
+/* Adjoint functions of one element type (by name, as in fd_element_types); roles the type does
+   not provide have eval == NULL. */
+typedef struct {{
+  const char* name;
+  fd_function {roles};
+}} fd_adjoint_type;
+
+extern const fd_adjoint_type fd_adjoint_types[];
+extern const int fd_n_adjoint_types;
+
+#ifdef __cplusplus
+}} /* extern "C" */
+#endif
+
+#endif
+"""
+
+
+def write_adjoint(outdir, elements):
+    """<type>_adj.c/.h for [(type name, ElementFunctions)] and fd_adjoint_registry.c/.h in outdir.
+    Returns the written files."""
+    from .codegen import _fun_entry
+
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    written, entries, headers = [], [], []
+    for name, elem in elements:
+        funs = adjoint_functions(name, elem)
+        cg = ca.CodeGenerator(f"{name}_adj.c", {"with_header": True})
+        for role in ROLES:
+            if role in funs:
+                cg.add(funs[role])
+        cg.generate(str(outdir) + "/")
+        written += [outdir / f"{name}_adj.c", outdir / f"{name}_adj.h"]
+        headers.append(f'#include "{name}_adj.h"')
+        cols = ",\n    ".join(_fun_entry(f"fd_{name}_{role}") if role in funs else "{0}" for role in ROLES)
+        entries.append(f'  {{"{name}",\n    {cols}}}')
+    abi = f"{ADJOINT_ABI} " + " ".join(ROLES)
+    (outdir / "fd_adjoint_registry.h").write_text(_REGISTRY_H.format(
+        includes="\n".join(headers), abi=abi, roles=", ".join(ROLES)), encoding="utf-8")
+    (outdir / "fd_adjoint_registry.c").write_text(
+        "/* Generated by fdgen.adjoint. Do not edit. */\n"
+        '#include "fd_adjoint_registry.h"\n\n'
+        "const fd_adjoint_type fd_adjoint_types[] = {\n" + ",\n".join(entries) + "\n};\n"
+        f"const int fd_n_adjoint_types = {len(entries)};\n", encoding="utf-8")
+    return written + [outdir / "fd_adjoint_registry.h", outdir / "fd_adjoint_registry.c"]
+
+
+def generate_adjoint(outdir):
+    """Adjoint C code of all library element types (fdgen.codegen.ELEMENT_BUILDERS)."""
+    from .codegen import ELEMENT_BUILDERS
+
+    return write_adjoint(outdir, [(name, build()) for name, build in ELEMENT_BUILDERS.items()])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m fdgen.adjoint", description=__doc__.split("\n\n")[0])
+    ap.add_argument("-o", "--outdir", required=True)
+    args = ap.parse_args(argv)
+    generate_adjoint(args.outdir)
+
+
+if __name__ == "__main__":
+    main()

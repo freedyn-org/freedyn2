@@ -106,6 +106,7 @@ Read in this order; each stop builds on the previous one.
 | `fdgen/shapes.py` | shapes of bodies and the ground for the viewer, in the body frame; default shapes |
 | `fdgen/view/` | viewer: `scene.py` (model and results as viewer data), `server.py` (local server, reload, runs, cancelling, export, tuned values, eigenmodes), `notes.py` (notes to the assistant), `source.py` (the editor: read, save with a conflict check, lint), `web/` (page: `viewer.js` 3D, checks, force arrows, eigenmode animation; `plot.js` plots; `channels.js` units and formulas; `panels.js` tuning and compute state, notes, eigenmode list, report; `runs.js` run strip; `editor.js` the model file in CodeMirror 6, loaded when opened; three.js r170 and CodeMirror vendored) |
 | `fdgen/linearize.py` | linearization about a steady motion from the iteration matrices; eigenvalues |
+| `fdgen/adjoint.py` | discrete adjoint method: vector-Jacobian products of res, ic, update, out (reverse mode, stored coordinates) as C with a registry of their own (`fd_adjoint_registry`); not linked by the forward simulation |
 | `runtime/` | `model` (.fdm reader), `system` (state, elements, assembly), `scatter`, `linear_solver`, `hht`, `plugin`, `generated_function`, `crg` (OpenCRG roads); tools `freedyn2_run`, `freedyn2_road` |
 | `legacy/` | Linux build of legacy FreeDyn, result readers, comparisons (`compare.py`, `benchmark.py`), independent references (`references/`) |
 

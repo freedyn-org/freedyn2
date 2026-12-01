@@ -20,6 +20,12 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Discrete adjoint method, groundwork (gradients for parameter identification and optimal control):
+  `fdgen.adjoint` derives the transposed derivatives of every element type from its own functions
+  (`python -m fdgen.adjoint -o DIR`: C code and a registry of their own; the forward simulation,
+  its roles and its registry are unchanged). A reference sweep in the tests gives the gradient of a
+  whole simulation (Lie group bodies, HHT and generalized-alpha, the consistent initial state) with
+  respect to parameters and a control in every step, equal to finite differences.
 - A new model: the start page of the app has **new model** (an empty model file of the name given,
   in the folder of the examples, opened), and the viewer takes an empty model file as a new model.
   It said `schema: None is not of type 'object'` in red and kept the editor closed; now a note
