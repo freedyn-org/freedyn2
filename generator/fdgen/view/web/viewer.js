@@ -1189,6 +1189,17 @@ function showError(text) {
 }
 $("error").addEventListener("click", () => { if (!STATIC && !getSelection().toString()) openEditor({}); });
 
+// an empty model file is a new model: a note instead of an error, and the editor opens (once)
+// with a model to start from (editor.js STARTER)
+let emptyOpened = false;
+function showEmpty(empty) {
+  $("empty-note").style.display = empty ? "block" : "none";
+  document.body.classList.toggle("empty-model", empty);  // no results: no note about stale ones
+  if (empty && !STATIC && !emptyOpened) { emptyOpened = true; openEditor({}); }
+  if (!empty) emptyOpened = false;
+}
+$("empty-note").addEventListener("click", () => { if (!STATIC) openEditor({}); });
+
 function load(scene, csvText, current = null) {
   const first = model === null, before = model && model.model;
   results = csvText ? parseCSV(csvText) : null;
@@ -1337,6 +1348,7 @@ async function poll() {
       version = s.version;
       // an error is shown over the last good model (loaded if the page has none yet)
       showError(s.status === "error" ? s.error + (s.log ? "\n\n" + s.log : "") : "");
+      showEmpty(s.status === "empty");
       if (s.scene && (s.status !== "error" || model === null)) {
         const [scene, csv] = await Promise.all([
           fetch("api/scene", { cache: "no-store" }).then((r) => r.json()),

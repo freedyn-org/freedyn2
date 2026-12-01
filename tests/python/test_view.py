@@ -230,6 +230,24 @@ def test_server_api_and_reload(tmp_path):
         httpd.shutdown()
 
 
+def test_an_empty_model_file_is_a_new_model(tmp_path):
+    """An empty model file (or blanks and comments only) is a new model, not a schema error: status
+    empty (the page opens the editor with a model to start from); once saved it is built."""
+    model = tmp_path / "new.yaml"
+    for text in ("", "\n  \n", "# a model, later\n"):
+        model.write_text(text)
+        view = server.View(model, run=False)
+        view.rebuild()
+        state = view.state()
+        assert state["status"] == "empty" and state["error"] == "" and not state["scene"]
+    write_pendulum(model)
+    view.rebuild()
+    assert view.state()["status"] == "ready"
+    model.write_text("bodies: [")  # broken, not empty: an error as before
+    view.rebuild()
+    assert view.state()["status"] == "error"
+
+
 def test_export_is_one_file(tmp_path):
     model = tmp_path / "p.yaml"
     write_pendulum(model)

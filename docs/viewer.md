@@ -37,6 +37,9 @@ The **start page** offers:
 - **Open a model**: a `.yaml` or legacy `.fds` file, with the file dialog of the system (app
   window), or by its path, or dropped onto the page (browser; a dropped file is opened as a
   copy, so files it reads – meshes, roads – must be given with absolute paths).
+- **New model**: an empty model file of the name you give, in the folder of the examples,
+  opened in the viewer with its editor, which starts it as a pendulum to change (a file that
+  exists already is kept: open it instead).
 - **Recent models**, the newest first (kept in the per-user data folder, `recent.json`).
 - **Examples**: a click copies the example, with the files it reads, into a folder you choose
   (default `Documents\freedyn2`; files already there are kept) and opens your copy.
@@ -102,7 +105,9 @@ error. The editor remembers whether it was open.
   expressions.
 - **Templates** instead of menus: under `bodies:`, `joints:` or `forces:`, start typing a new
   name, e.g. `rev` or `spring`, and pick *revolute joint* or *spring-damper*; Tab goes from one
-  field to the next. An empty model file starts as a pendulum.
+  field to the next. An empty model file is a new model, not an error: the viewer says so and
+  opens the editor, which starts it as a pendulum named after the file; Ctrl+S saves and
+  simulates it.
 - **Errors while typing**, at their lines: YAML syntax, the schema (unknown keys, missing ones,
   wrong values) and the model rules (an unknown body); after a save, the findings of the
   checks at their elements. Hovering a key shows what it means and the values it takes.

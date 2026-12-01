@@ -118,6 +118,10 @@ body.running #stale-note { border-color: var(--running); color: var(--running); 
 #error { position: absolute; left: 12px; right: 12px; top: 12px; display: none; padding: 10px 12px;
   background: var(--error-bg); color: var(--error); border-radius: 2px; white-space: pre-wrap;
   font-size: 12px; max-height: 60%; overflow: auto; }
+body.empty-model #stale-note { display: none; }
+#empty-note { position: absolute; left: 12px; right: 12px; top: 12px; display: none; padding: 10px 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 2px; font-size: 12px;
+  cursor: pointer; }
 #overlay { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
 #inspector { position: absolute; right: 12px; top: 12px; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px);
   overflow: auto; display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 2px;
@@ -291,7 +295,8 @@ header .model.editable:hover { color: var(--accent); border-color: var(--accent)
   <div class="ed-help">ctrl+s: save and simulate · ctrl+space: what can come here · F2: rename · under joints:, forces: … a name: templates</div>
   <div id="editor-split" title="drag: width of the editor"></div>
 </section>
-<div id="view"><div id="stale-note">results of the values before · not the current ones</div><div id="error"></div><div id="inspector"></div><div id="overlay"></div></div>
+<div id="view"><div id="stale-note">results of the values before · not the current ones</div><div id="error"></div><div id="empty-note">This model file is empty: a new model. The editor (left) starts it as a
+pendulum: change it, Ctrl+S saves and simulates. Typing shows what can come next; under joints: or forces: the templates.</div><div id="inspector"></div><div id="overlay"></div></div>
 <aside>
   <section>
     <h2>Checks</h2>

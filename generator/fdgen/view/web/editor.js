@@ -469,8 +469,10 @@ export class ModelEditor {
     this.editable = src.editable;
     this.name = src.name;
     this.setText(src.text, src.stamp, keepCursor);
-    if (!src.text.trim() && this.editable) {  // a new model: a pendulum to start from
-      this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: STARTER } });
+    if (!src.text.trim() && this.editable) {  // a new model: a pendulum to start from, named as its file
+      const stem = String(this.name || "").replace(/\.[^.]*$/, "");
+      const text = /^[A-Za-z_][A-Za-z0-9_]*$/.test(stem) ? STARTER.replace("model: my_model", `model: ${stem}`) : STARTER;
+      this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: text } });
     }
     this.status();
   }

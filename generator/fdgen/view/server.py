@@ -453,6 +453,18 @@ class View:
             self.renames = []
         self._last_text = text
 
+    def _empty_file(self):
+        """A YAML model file with nothing in it (empty, blanks or comments only): a new model, not an
+        error (status "empty")."""
+        import yaml
+
+        if self.model_path.suffix.lower() not in (".yaml", ".yml") or self.overrides:
+            return False
+        try:
+            return yaml.safe_load(self.model_path.read_text(encoding="utf-8")) is None
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+            return False
+
     def _rebuild(self, gen):
         from ..model import write_fdm
 
@@ -462,6 +474,12 @@ class View:
             self.status = "simulating" if self.run else "loading"
             self.version += 1
         try:
+            if self._empty_file():  # a new model: the page opens the editor with one to start from
+                with self._lock:
+                    self.status, self.error, self.log = "empty", "", ""
+                    self.version += 1
+                self._stamps = self._watched()
+                return
             with self._symbolic:
                 model = self.load_model()
             csv_path, log, fdm, seconds = None, "", None, 0.0

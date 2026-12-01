@@ -14,6 +14,8 @@ GET  /api/app/examples  the examples that come with FreeDyn [{name, title}]
 POST /api/app/open      {path}: open a model -> {id, url, window}
 POST /api/app/upload    {name, text}: a model file sent by the browser, kept in data_dir()/uploads
 POST /api/app/example   {name, folder}: copy an example (and its data files) there and open it
+POST /api/app/new       {name, folder}: a new, empty model file <name>.yaml there, opened (the
+                        viewer starts it from a pendulum in its editor)
 POST /api/app/browse    {kind: model | folder}: the native file dialog (app window only)
 POST /api/app/recent    {remove: path} | {clear: true}
 POST /api/app/errors    {clear: true}
@@ -82,6 +84,21 @@ def list_examples():
             first = ""
         out.append({"name": name, "file": path.name, "title": first.lstrip("# ").strip().rstrip(":") if first.startswith("#") else ""})
     return out
+
+
+def new_model(name, folder):
+    """A new, empty model file folder/<name>.yaml (the viewer starts an empty model file from a
+    pendulum in its editor); an existing file is kept: an error."""
+    stem = Path(name.strip()).stem if name.strip() else "my_model"
+    if not re.fullmatch(r"[A-Za-z0-9_\-. ]+", stem):
+        raise ValueError(f"{stem!r}: a file name of letters, digits, _ and -")
+    folder = Path(folder).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{stem}.yaml"
+    if path.exists():
+        raise ValueError(f"{path} exists already: open it, or choose another name")
+    path.write_text("", encoding="utf-8")
+    return path
 
 
 def copy_example(name, folder):
@@ -269,6 +286,8 @@ class App:
         if url == "/api/app/example":
             path, copied = copy_example(str(body["name"]), body.get("folder") or examples_dir())
             return {**self._opened(path), "copied": copied}
+        if url == "/api/app/new":
+            return self._opened(new_model(str(body.get("name") or ""), body.get("folder") or examples_dir()))
         if url == "/api/app/browse":
             if self.native is None:
                 raise ValueError("file dialogs need the app window (pip install pywebview)")
