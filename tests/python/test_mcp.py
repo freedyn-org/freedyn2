@@ -139,7 +139,8 @@ def test_stdio_protocol(tmp_path):
         tools = {t["name"] for t in call("tools/list", {}, id=2)["result"]["tools"]}
         assert tools == {"guide", "schema", "validate", "simulate", "channels", "results", "compare", "check",
                          "view", "screenshot", "modes", "locus", "sweep", "notes", "note_image", "answer_note",
-                         "rename", "flex_info", "flex_convergence", "flex_deformation", "flex_export", "flex_modal_stress"}
+                         "rename", "flex_info", "flex_convergence", "flex_deformation", "flex_export", "flex_modal_stress",
+                         "sensitivities", "identify", "optimal_control"}
         r = call("tools/call", {"name": "simulate", "arguments": {"model_file": PENDULUM, "end_time": 0.5}}, id=3)
         assert r["result"]["content"][0]["text"].startswith("run r1: double_pendulum")
         r = call("tools/call", {"name": "results", "arguments": {"run_id": "r1", "channels": ["rod1.R_x"],
@@ -159,3 +160,55 @@ def test_rename_tool(tmp_path):
     assert s.rename(str(p), "rod", "arm").startswith("renamed bodies rod to arm: 2 places")
     assert s.rename(str(p), "nope", "x").startswith("NOT RENAMED: no element named nope")
     s.close()
+
+
+# --- the discrete adjoint: sensitivities, identify, optimal_control ---------------------------------
+
+def _adjoint_session(session):
+    from fdgen import adjoint
+    try:
+        adjoint.find_adjoint()
+    except FileNotFoundError:
+        pytest.skip("freedyn2_adjoint not built")
+    return session
+
+
+def test_sensitivities_and_identify(session, tmp_path):
+    """A measurement of the quarter car made with other spring and damper values: the
+    sensitivities rank the numbers, identify finds the values and keeps a run with them."""
+    import numpy as np
+    s = _adjoint_session(session)
+    car = str(ROOT / "examples" / "quarter_car.fd2")
+    truth = s._keep_run(car, {"parameters.k_spring": 30000.0, "parameters.c_damper": 1500.0},
+                        ["--end-time", "1.5", "--output-step", "0.001"])
+    r = s.run(truth).results
+    np.savetxt(tmp_path / "measured.csv", np.c_[r["t"], r["body.R_z"]], delimiter=",", header="t,z", comments="")
+    meas = {"body.R_z": f"{tmp_path / 'measured.csv'}:z"}
+    text = s.sensitivities(car, ["k_spring", "c_damper", "m_wheel", "bodies.body.position.2"], meas, 1e4,
+                           end_time=1.5)
+    assert text.startswith("cost ")
+    assert len(text.splitlines()) == 6
+    text = s.identify(car, ["k_spring", "c_damper"], meas, 1e4, bounds={"k_spring": [1000, None]}, end_time=1.5)
+    rows = {line.split(",")[0]: line.split(",") for line in text.splitlines()[2:4]}
+    assert abs(float(rows["k_spring"][2]) / 30000 - 1) < 1e-4
+    assert abs(float(rows["c_damper"][2]) / 1500 - 1) < 1e-4
+    fitted = text.split("the model with the values: run ")[1].split()[0]
+    assert fitted in s.runs
+
+
+def test_optimal_control_time_optimal(session, tmp_path):
+    """The sled to x = 1 in minimum time with |F| <= 1: sqrt(2) s, the run driven by the controls
+    gets there."""
+    s = _adjoint_session(session)
+    (tmp_path / "sled.fd2").write_text(
+        "model: sled\ngravity: [0, 0, 0]\ninputs: {F: 0.5}\nbodies:\n  sled: {mass: 1.0, inertia: [1, 1, 1]}\n"
+        "joints:\n  rail: {type: prismatic, body1: sled, orientation: [0.7071068, 0, 0.7071068, 0]}\n"
+        "forces:\n  push: {type: expression_force, body1: sled, direction: [1, 0, 0], force: F}\n"
+        "solver: {type: HHT, alpha: -0.1, end_time: 3.0, step: 0.005, output_step: 0.005}\n")
+    text = s.optimal_control(str(tmp_path / "sled.fd2"), {"F": {"lower": -1, "upper": 1}}, points=13,
+                             end=["sled.R_x", 1.0], time_weight=1.0)
+    assert "end time 1.4142" in text
+    run = text.split("the model run with them: run ")[1].split()[0]
+    r = s.run(run).results
+    import numpy as np
+    assert np.interp(np.sqrt(2), r["t"], r["sled.R_x"]) == pytest.approx(1.0, abs=1e-4)

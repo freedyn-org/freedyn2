@@ -6,7 +6,8 @@ screenshots for the assistant). The person checks; the assistant does the work.
 
 Tools: guide, schema, validate, simulate, channels, results, compare, check, view, screenshot,
 modes, locus, sweep, notes, note_image, answer_note; flexible bodies: flex_info,
-flex_convergence, flex_deformation, flex_export, flex_modal_stress.
+flex_convergence, flex_deformation, flex_export, flex_modal_stress; the discrete adjoint
+(freedyn2_adjoint): sensitivities, identify, optimal_control.
 Runs are kept for the session (run ids r1, r2, ...) so results can be compared after a change.
 
 The tool logic is the class Session (plain Python, tested without MCP); serve() registers it
@@ -401,6 +402,111 @@ class Session:
             lines.append(",".join([run_id, f"{float(v):g}", *row]))
         return "\n".join(lines)
 
+    # ---- the discrete adjoint: sensitivities, identification, optimal control ----
+    def _keep_run(self, model_file, overrides=None, options=()):
+        """Simulate the model with numbers set (overrides {path: value}) and options; a run."""
+        from .model import load_yaml, validate, write_fdm
+        from .view.server import apply_overrides
+
+        run_id = f"r{len(self.runs) + 1}"
+        d = self.workdir / run_id
+        d.mkdir()
+        raw = apply_overrides(load_yaml(model_file), dict(overrides or {}))
+        model = validate(raw, Path(model_file).resolve().parent)
+        fdm = d / f"{model['model']}.fdm"
+        write_fdm(model, fdm)
+        seconds, log = cli.simulate(self.runtime(), fdm, d / "result.csv", list(options))
+        self.runs[run_id] = Run(run_id, model_file, d / "result.csv", log, seconds)
+        return run_id
+
+    @staticmethod
+    def _paths(model_file, names):
+        """Model-file paths of names: a bare name is a parameter."""
+        return {n: (n if "." in n else f"parameters.{n}") for n in names}
+
+    @staticmethod
+    def _cost(measurements, weight, cost):
+        terms = [tuple(t) for t in (cost or [])]
+        for channel, ref in (measurements or {}).items():
+            terms.append(("integral", channel, float(weight), ref))
+        if not terms:
+            raise ValueError("no cost: give measurements {channel: 'file.csv:column' or a number} or cost terms")
+        return terms
+
+    def sensitivities(self, model_file, parameters, measurements=None, weight=1.0, cost=None, end_time=None):
+        """d cost / d value of numbers of the model file, all from one simulation forward and one
+        backward, sorted by value * d cost / d value (the change of the cost for a change of 100 %)."""
+        from .identify import Identification
+
+        paths = self._paths(model_file, parameters)
+        options = ["--end-time", repr(float(end_time))] if end_time is not None else []
+        work = self.workdir / f"sensitivities{len(list(self.workdir.glob('sensitivities*'))) + 1}"
+        ident = Identification(model_file, list(paths.values()), self._cost(measurements, weight, cost), options,
+                               workdir=work)
+        J, g = ident.evaluate(ident.start)
+        rows = sorted(zip(parameters, ident.start, g), key=lambda r: -abs(r[1] * r[2]))
+        lines = [f"cost {J:.6g} (one run forward and backward); sorted by |value * dcost/dvalue|:",
+                 "number,value,dcost/dvalue,value*dcost/dvalue"]
+        lines += [f"{n},{v:.6g},{d:.6g},{v * d:.6g}" for n, v, d in rows]
+        return "\n".join(lines)
+
+    def identify(self, model_file, parameters, measurements=None, weight=1.0, cost=None, bounds=None, end_time=None,
+                 max_iter=50):
+        """Fit numbers of the model file to measurements (discrete adjoint gradient, projected
+        L-BFGS); the model simulated with the fitted values becomes a run."""
+        from .identify import Identification
+
+        paths = self._paths(model_file, parameters)
+        bounds = bounds or {}
+        spec = {paths[n]: tuple(bounds[n]) if n in bounds else None for n in parameters}
+        options = ["--end-time", repr(float(end_time))] if end_time is not None else []
+        ident = Identification(model_file, spec, self._cost(measurements, weight, cost), options,
+                               workdir=self.workdir / f"identify{len(self.runs) + 1}")
+        r = ident.run(max_iter=max_iter)
+        run_id = self._keep_run(model_file, r["values"], options)
+        lines = [f"{r['message']}: cost {r['cost']:.6g} (start {r['start_cost']:.6g}), {r['iterations']} iterations, "
+                 f"{r['evaluations']} runs forward and backward; the model with the values: run {run_id}",
+                 "number,start,fitted,dcost/dvalue at the end"]
+        for n in parameters:
+            p = paths[n]
+            lines.append(f"{n},{r['start'][p]:.8g},{r['values'][p]:.8g},{r['gradient'][p]:.3g}")
+        lines.append("The model file is unchanged; write the fitted values into it if they are to stay.")
+        return "\n".join(lines)
+
+    def optimal_control(self, model_file, controls, targets=None, weight=1.0, cost=None, points=31, end=None,
+                        time_weight=0.0, effort=None, smoothness=None, end_time=None, max_iter=200):
+        """Runtime inputs of the model over time that minimize a cost; written as an inputs file,
+        the model run with them becomes a run."""
+        import numpy as np
+
+        from .control import OptimalControl, write_inputs
+
+        options = ["--end-time", repr(float(end_time))] if end_time is not None else []
+        model = cli.load(model_file)
+        t_end = float(end_time if end_time is not None else model["solver"]["end_time"])
+        grid = np.linspace(0.0, t_end, int(points))
+        terms = [tuple(t) for t in (cost or [])]
+        for channel, ref in (targets or {}).items():
+            terms.append(("integral", channel, float(weight), ref))
+        if not terms and not time_weight:
+            raise ValueError("no cost: give targets, cost terms or a time weight")
+        work = self.workdir / f"control{len(self.runs) + 1}"
+        oc = OptimalControl(model_file, controls, terms, grid, effort, smoothness, options, workdir=work,
+                            end=tuple(end) if end else None, time_weight=time_weight)
+        r = oc.run(max_iter=max_iter)
+        inputs = write_inputs(work / "optimal_controls.csv", r["t"], r["controls"])
+        run_id = self._keep_run(model_file, None, options + ["--inputs", str(inputs)])
+        head = (f"{r['message']}: cost {r['cost']:.6g} (start {r['start_cost']:.6g}), {r['iterations']} iterations, "
+                f"{r['evaluations']} runs forward and backward" +
+                (f", end time {r['end_time']:.6g} s" if end else "") +
+                f"; the controls: {inputs} (freedyn2 run --inputs); the model run with them: run {run_id}")
+        names = list(r["controls"])
+        lines = [head, ",".join(["t", *names])]
+        step = max(1, len(r["t"]) // 40)
+        for k in range(0, len(r["t"]), step):
+            lines.append(",".join([f"{r['t'][k]:.6g}", *(f"{r['controls'][n][k]:.6g}" for n in names)]))
+        return "\n".join(lines)
+
     def notes(self, model_file, everything=False):
         ns = viewer_notes.read_notes(model_file)
         shown = ns if everything else [n for n in ns if n["status"] == "open"]
@@ -547,7 +653,9 @@ def serve(workdir=None):
     session = Session(workdir)
     mcp = MCPServer("freedyn2", instructions=(
         "freedyn2 multibody simulation. Call guide first; write models as YAML files (<model>.fd2); validate, simulate, "
-        "check and compare runs; open the viewer for the person (view) or look yourself (screenshot)."))
+        "check and compare runs; open the viewer for the person (view) or look yourself (screenshot). Gradients by the "
+        "discrete adjoint: sensitivities, identify (fit to measurements), optimal_control (inputs over time, "
+        "time-optimal)."))
 
     @mcp.tool()
     def guide() -> str:
@@ -632,6 +740,44 @@ def serve(workdir=None):
         forces.spring.stiffness) at each value, in parallel; a table of a key figure (max, min, max |x|,
         peak-peak, mean, rms, final) of the channels over [t_start, t_end] per value. Each value is a run."""
         return session.sweep(model_file, path, values, channels, kpi, t_start, t_end, end_time)
+
+    @mcp.tool()
+    def sensitivities(model_file: str, parameters: list[str], measurements: dict[str, str | float] | None = None,
+                      weight: float = 1.0, cost: list[list[str | float]] | None = None,
+                      end_time: float | None = None) -> str:
+        """Which numbers matter: d cost / d value for any number of numbers of the model file (parameter names or
+        paths like forces.spring.stiffness, bodies.arm.position.2), all from ONE simulation forward and one backward
+        (discrete adjoint), sorted by value * d cost / d value. Cost: measurements {output channel: "file.csv:column"
+        (header t,NAME,...) or a target number}, each 0.5 weight integral (channel - ref)^2 dt; cost: further terms
+        [kind, channel, weight, reference] with kind integral or final, or [penalty, channel, weight, lower, upper]."""
+        return session.sensitivities(model_file, parameters, measurements, weight, cost, end_time)
+
+    @mcp.tool()
+    def identify(model_file: str, parameters: list[str], measurements: dict[str, str | float] | None = None,
+                 weight: float = 1.0, cost: list[list[str | float]] | None = None,
+                 bounds: dict[str, list[float | None]] | None = None, end_time: float | None = None,
+                 max_iter: int = 50) -> str:
+        """Parameter identification: fit numbers of the model file (names or paths, bounds {name: [lower, upper]})
+        to measured curves (measurements and cost as for sensitivities), by the discrete adjoint gradient. Returns
+        start and fitted values and a run of the model with them (compare it with the measurement). The model file
+        is not changed."""
+        return session.identify(model_file, parameters, measurements, weight, cost, bounds, end_time, max_iter)
+
+    @mcp.tool()
+    def optimal_control(model_file: str, controls: list[str] | dict[str, dict[str, float]],
+                        targets: dict[str, str | float] | None = None, weight: float = 1.0,
+                        cost: list[list[str | float]] | None = None, points: int = 31,
+                        end: list[str | float] | None = None, time_weight: float = 0.0,
+                        effort: float | None = None, smoothness: float | None = None,
+                        end_time: float | None = None, max_iter: int = 200) -> str:
+        """Optimal control: runtime inputs of the model (its inputs section) over time, linear between `points` grid
+        points from 0 to the end time, that minimize a cost: targets {channel: "file.csv:column" or number} (0.5 weight
+        integral (channel - target)^2 dt), cost terms as for sensitivities, effort / smoothness (0.5 w integral u^2 or
+        u'^2 dt). controls: names, or {name: {lower, upper, start, scale}}. Time-optimal: end [channel, value] ends the
+        cost where the channel first crosses the value (a finish line), time_weight weighs that time. Returns the
+        controls, an inputs file with them and a run of the model driven by them."""
+        return session.optimal_control(model_file, controls, targets, weight, cost, points, end, time_weight, effort,
+                                       smoothness, end_time, max_iter)
 
     @mcp.tool()
     def flex_info(model_file: str, body: str = "") -> str:

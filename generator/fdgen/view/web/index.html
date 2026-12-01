@@ -158,6 +158,16 @@ aside summary .badge { margin-left: 4px; padding: 0 5px; border-radius: 2px;
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 #tune { max-height: 240px; overflow: auto; }
 .tune-row { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+.fit-row { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+.fit-row .name { flex: 0 0 84px; font: 11px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fit-row input[type=number] { width: 72px; font: 11px var(--font); padding: 1px 4px; }
+.fit-row .bar { flex: 1; height: 8px; position: relative; border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+  background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat; }
+.fit-row .bar .fill { position: absolute; top: 1px; bottom: 1px; background: var(--accent); }
+#fit-section .sub { margin-top: 8px; font-weight: 600; }
+#fit-history { width: 100%; height: 40px; display: block; margin-top: 4px; }
+#fit-error { color: var(--error); background: var(--error-bg); padding: 4px 6px; margin-top: 4px; white-space: pre-wrap; }
+#fit-result table td, #fit-result table th { padding: 0 6px 0 0; text-align: left; font-weight: normal; }
 .tune-row .name { flex: 0 0 92px; font: 11px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tune-row.changed .name { color: var(--accent); font-weight: 700; }
 .tune-row.unused { opacity: 0.45; }
@@ -330,6 +340,30 @@ pendulum: change it, Ctrl+S saves and simulates. Typing shows what can come next
       </div>
     </details>
   </section>
+  <section id="fit-section">
+    <details id="fit-details"><summary>Fit &amp; optimal control</summary>
+      <div class="muted small">the plotted channels (this page) against a target, by the discrete adjoint: one run forward and one backward per iteration</div>
+      <div class="row small">target <select id="fit-target"><option value="reference">the reference run ★</option><option value="file">a measurement file</option></select>
+        <input id="fit-file" placeholder="measured.csv (columns named as the channels)" hidden spellcheck="false"></div>
+      <div class="small">channels <span class="muted" id="fit-channels"></span></div>
+      <div class="sub small">values (Tune) <span class="muted">tick to fit · bounds · bar: cost per +1 %</span></div>
+      <div id="fit-values"></div>
+      <div class="row"><button id="fit-sens" title="d cost / d value of all values in Tune, from one run forward and backward: the bars">∂ sensitivities</button>
+        <button id="fit-run" title="fit the ticked values within their bounds; the result is a run “fit”">fit</button></div>
+      <div class="sub small">optimal control <span class="muted">tick the runtime inputs to find over time</span></div>
+      <div id="oc-controls"></div>
+      <div class="row small">points <input type="number" id="oc-points" value="31" min="2" step="1" style="width:48px" title="grid points of the controls over the run">
+        <label title="the deviation of the plotted channels from the target in the cost (untick: time-optimal only)"><input type="checkbox" id="oc-match" checked> match the target</label></div>
+      <div class="row small">end <select id="oc-end" title="the cost ends where this channel first crosses the value (a finish line): a free end time"></select>
+        at <input type="number" id="oc-end-value" value="0" step="any" style="width:64px">
+        time weight <input type="number" id="oc-time" value="0" step="any" min="0" style="width:48px" title="time-optimal: this weight times the end time in the cost"></div>
+      <div class="row"><button id="oc-run" title="the ticked inputs over time; the result is a run “optimal control”">optimize</button></div>
+      <div class="row small"><span id="fit-info" class="muted"></span><button id="fit-stop" hidden>stop</button><button id="fit-clear" hidden title="clear the result">×</button></div>
+      <canvas id="fit-history" hidden></canvas>
+      <div id="fit-error" class="error small" hidden></div>
+      <div id="fit-result"></div>
+    </details>
+  </section>
   <section id="modes-section">
     <details id="modes-details"><summary>Eigenmodes</summary>
       <div class="row"><button id="modes-run" title="linearize about the current state and compute the eigenmodes">compute at t</button>
@@ -406,6 +440,7 @@ pendulum: change it, Ctrl+S saves and simulates. Typing shows what can come next
              "fdview/channels.js": "./channels.js",
              "fdview/panels.js": "./panels.js",
              "fdview/runs.js": "./runs.js",
+             "fdview/fit.js": "./fit.js",
              "fdview/editor.js": "./editor.js",
              "fdview/codemirror": "./vendor/codemirror.min.js"}}
 </script>

@@ -232,6 +232,32 @@ in the time plots, blue for the first value, red for the last; a card in the run
 peak-peak, mean, rms, final – of the channels over the swept value, taken over the visible
 time range: zoom to an event to get its key figures.
 
+## Fit and optimal control
+
+*Fit & optimal control* (right, below Tune) matches the **plotted channels** of the page to a
+**target**: the reference run (☆ in the run strip) or a measurement file, a CSV with the column
+`t` and columns named as the channels (its path relative to the model file). Each channel counts
+relative to its mean square, so channels of other units weigh alike. The gradients come from the
+discrete adjoint (`freedyn2_adjoint`): one run forward and one backward per iteration, however
+many values are varied. Everything starts from the values in Tune.
+
+- **∂ sensitivities**: a bar per value in Tune, the change of the cost for +1 % of the value
+  (right: the deviation grows; square-root scale, the number in the tooltip). One computation
+  for all values: which numbers the plotted curves depend on.
+- **fit**: the ticked values, within their bounds (default a tenth to ten times the value of the
+  model file), that bring the channels to the target. The cost over the iterations is drawn as
+  it falls; the result is a run *fit* in the run strip with the fitted values as its tuned values,
+  and **→ Tune** takes them into Tune (the model file stays as it is).
+- **optimize** (optimal control): the ticked runtime inputs of the model (`inputs`) over time,
+  linear between *points* grid points over the run, within their bounds. With an **end** channel
+  and value the cost ends where that channel first crosses the value (a finish line), and the
+  **time weight** counts that time: time-optimal control; untick *match the target* for a cost of
+  the time alone. The result is a run *optimal control* driven by the inputs found.
+
+A target sampled more coarsely than the time step (a reference run with the model's output step)
+is interpolated linearly: the fit reproduces the interpolated curve. For the gradients, the
+methods and their limits: [Python API, Parameter identification](python-api.md#parameter-identification).
+
 ## Eigenmodes and root locus
 
 *Eigenmodes* linearizes the model about the state at the current time and lists frequencies

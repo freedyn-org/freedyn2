@@ -4,6 +4,7 @@ the exported HTML file; shapes do not change the runtime model file."""
 
 import base64
 import json
+import shutil
 import math
 import struct
 import threading
@@ -772,3 +773,88 @@ def test_scene_has_the_contact_geometry(tmp_path):
     np.testing.assert_allclose(A @ top["center2"] + [0, 0, 1], [1, 0, 1.2], atol=1e-12)  # under the ball
     assert f["floor"]["normal2"] == [0, 0, 1] and f["floor"]["center2"] == [1, 0, 0]
     assert f["hit"]["geometry"] == "sphere_sphere" and f["hit"]["radius2"] == 0.3 and f["hit"]["point2"] == [0, 0, 0]
+
+
+def _wait_adjoint(base, seconds=120):
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        job = json.loads(get(base + "api/state"))["adjoint"]
+        if job["status"] != "running":
+            return job
+        time.sleep(0.1)
+    raise TimeoutError("the adjoint job still runs")
+
+
+def test_fit_and_sensitivities_in_the_viewer(tmp_path):
+    """The quarter car tuned to other spring and damper values is the reference run (★); from the
+    values of the file, POST api/adjoint: sensitivities of the deviation from it, a fit that finds
+    the values (a new run, with them as its tuned values), and a job that can be cleared."""
+    from fdgen import adjoint
+    try:
+        runtime = cli.find_runtime()
+        adjoint.find_adjoint()
+    except FileNotFoundError:
+        pytest.skip("freedyn2_run or freedyn2_adjoint not built")
+    model = tmp_path / "quarter_car.fd2"
+    shutil.copy(ROOT / "examples" / "quarter_car.fd2", model)
+    view = server.View(model, runtime=runtime, options=["--end-time", "1.5", "--output-step", "0.001"])
+    view.rebuild()
+    httpd, base = serve_view(view)
+    try:
+        post(base + "api/overrides", {"parameters.k_spring": 30000.0, "parameters.c_damper": 1500.0})
+        wait_ready(base)
+        post(base + "api/runs/2", {"reference": True})
+        post(base + "api/overrides", {})
+        wait_ready(base)
+        params = {"parameters.k_spring": [1000, 1e6], "parameters.c_damper": [10, 1e5], "parameters.m_wheel": [1, 400]}
+        post(base + "api/adjoint", {"kind": "sensitivities", "channels": ["body.R_z"], "target": "reference",
+                                    "parameters": params})
+        job = _wait_adjoint(base)
+        assert job["status"] == "done", job["error"]
+        rows = {r["path"]: r for r in job["result"]["rows"]}
+        assert set(rows) == set(params) and rows["parameters.k_spring"]["gradient"] < 0  # stiffer: closer
+        post(base + "api/adjoint", {"kind": "fit", "channels": ["body.R_z", "wheel.R_z"], "target": "reference",
+                                    "parameters": {k: params[k] for k in ("parameters.k_spring", "parameters.c_damper")}})
+        job = _wait_adjoint(base)
+        assert job["status"] == "done", job["error"]
+        assert job["result"]["values"]["parameters.k_spring"] == pytest.approx(30000, rel=1e-4)
+        assert job["result"]["values"]["parameters.c_damper"] == pytest.approx(1500, rel=1e-4)
+        assert job["history"] and job["cost"] < 1e-6 * job["start_cost"]
+        state = json.loads(get(base + "api/state"))
+        run = next(r for r in state["runs"] if r["id"] == job["run"])
+        assert run["label"] == "fit" and run["overrides"]["parameters.k_spring"] == pytest.approx(30000, rel=1e-4)
+        with pytest.raises(urllib.error.HTTPError):  # nothing to vary
+            post(base + "api/adjoint", {"kind": "fit", "channels": [], "target": "reference", "parameters": {}})
+        assert post(base + "api/adjoint", {"clear": True})["adjoint"] is None
+    finally:
+        httpd.shutdown()
+
+
+def test_optimal_control_in_the_viewer(tmp_path):
+    """The sled to x = 1 m in minimum time: the controls end as a run driven by them."""
+    from fdgen import adjoint
+    try:
+        runtime = cli.find_runtime()
+        adjoint.find_adjoint()
+    except FileNotFoundError:
+        pytest.skip("freedyn2_run or freedyn2_adjoint not built")
+    model = tmp_path / "sled.fd2"
+    model.write_text("model: sled\ngravity: [0, 0, 0]\ninputs: {F: 0.5}\nbodies:\n  sled: {mass: 1.0, inertia: [1, 1, 1]}\n"
+                     "joints:\n  rail: {type: prismatic, body1: sled, orientation: [0.7071068, 0, 0.7071068, 0]}\n"
+                     "forces:\n  push: {type: expression_force, body1: sled, direction: [1, 0, 0], force: F}\n"
+                     "solver: {type: HHT, alpha: -0.1, end_time: 3.0, step: 0.005, output_step: 0.005}\n")
+    view = server.View(model, runtime=runtime)
+    view.rebuild()
+    assert view.scene["inputs"] == {"F": 0.5}
+    httpd, base = serve_view(view)
+    try:
+        post(base + "api/adjoint", {"kind": "control", "channels": [], "controls": {"F": {"lower": -1, "upper": 1}},
+                                    "points": 13, "end": ["sled.R_x", 1.0], "time_weight": 1.0})
+        job = _wait_adjoint(base)
+        assert job["status"] == "done", job["error"]
+        assert job["result"]["end_time"] == pytest.approx(np.sqrt(2), abs=1e-4)
+        assert job["result"]["controls"]["F"][0] == pytest.approx(1.0)
+        csv = get(base + f"api/runs/{job['run']}.csv").decode()
+        assert csv.startswith("t,")
+    finally:
+        httpd.shutdown()

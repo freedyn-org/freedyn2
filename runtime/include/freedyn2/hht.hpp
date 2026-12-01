@@ -114,6 +114,22 @@ class HhtIntegrator {
   int last_newton_iterations() const { return newton_last_; }
   long full_factorizations() const { return ls_->full_factorizations(); }  // new pivot orders so far
 
+  // Called after the initial state and after every accepted step, with the System at that state
+  // (the discrete adjoint records the run: adjoint.hpp). Empty by default.
+  void set_accept_hook(std::function<void()> hook) { accept_hook_ = std::move(hook); }
+  // The Newmark relations of the Arnold-Bruls form (also generalized-alpha): a_n+1 = c1 qdd_n+1
+  // + c2 qdd_n + c3 a_n, incr = h qd_n + h^2 ((1/2 - beta) a_n + beta a_n+1), qd_n+1 = qd_n +
+  // h ((1 - gamma) a_n + gamma a_n+1).
+  struct Scheme {
+    bool arnold_bruls;
+    double beta, gamma, c1, c2, c3;
+  };
+  Scheme scheme() const {
+    if (gen_alpha_) return {ab_, beta_, gamma_, c1_, c2_, c3_};
+    return {ab_, beta_, gamma_, 1. + alpha_, -alpha_, 0.};
+  }
+  const std::vector<double>& pseudo_acceleration() const { return a_n_; }  // a_n of the last accepted state
+
   // Scaled HHT residual for given x (used by tests): sets qdd, lam from x and q, qd
   // from the Newmark formulas of the step prepared by begin_step(h).
   void residual_at(const std::vector<double>& x, std::vector<double>& r);
@@ -168,6 +184,7 @@ class HhtIntegrator {
   std::vector<EventRecord> event_log_;
   long event_probes_ = 0, grid_steps_ = 0, subdivided_steps_ = 0;
   double norm_dx_ = 0.0, norm_dx_prev_ = 0.0;
+  std::function<void()> accept_hook_;
 };
 
 // Step size and output time control of the legacy FreeDyn HHT solver

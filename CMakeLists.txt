@@ -186,6 +186,38 @@ fd_copy_runtime_dlls(freedyn2_road)
 # both copy the same DLLs into the same directory: one after the other, not at the same time
 # (parallel builds; file(COPY) of two programs at once fails on Windows)
 add_dependencies(freedyn2_road freedyn2_run)
+
+# --- Discrete adjoint (freedyn2_adjoint): gradients for identification and optimal control ------
+# Its own generated code (fdgen.adjoint: the transposed derivatives of every element type, a
+# registry of its own), library and program. freedyn2_run, the FMU and the runtime library do not
+# link it; without it the forward simulation is the same.
+option(FD_BUILD_ADJOINT "build freedyn2_adjoint (discrete adjoint method)" ON)
+if(FD_BUILD_ADJOINT)
+  set(FD_ADJ_DIR ${FD_GEN_DIR}/adjoint)
+  set(FD_ADJ_SOURCES)
+  foreach(t ${FD_ELEMENT_TYPES})
+    list(APPEND FD_ADJ_SOURCES ${FD_ADJ_DIR}/${t}_adj.c)
+  endforeach()
+  add_custom_command(
+    OUTPUT ${FD_ADJ_SOURCES} ${FD_ADJ_DIR}/fd_adjoint_registry.c ${FD_ADJ_DIR}/fd_adjoint_registry.h
+    COMMAND ${Python3_EXECUTABLE} -m fdgen.adjoint -o ${FD_ADJ_DIR}
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/generator
+    DEPENDS ${FD_GENERATOR_SOURCES}
+    COMMENT "Generating the adjoint element code with CasADi"
+    VERBATIM)
+  add_library(fd_adjoint_generated STATIC ${FD_ADJ_SOURCES} ${FD_ADJ_DIR}/fd_adjoint_registry.c)
+  target_include_directories(fd_adjoint_generated PUBLIC ${FD_ADJ_DIR})
+  set_target_properties(fd_adjoint_generated PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  add_library(freedyn2_adjoint_lib STATIC runtime/src/adjoint.cpp)
+  target_link_libraries(freedyn2_adjoint_lib PUBLIC freedyn2_runtime fd_adjoint_generated ${CMAKE_DL_LIBS})
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(freedyn2_adjoint_lib PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  add_executable(freedyn2_adjoint runtime/app/adjoint.cpp)
+  target_link_libraries(freedyn2_adjoint PRIVATE freedyn2_adjoint_lib)
+  fd_copy_runtime_dlls(freedyn2_adjoint)
+  add_dependencies(freedyn2_adjoint freedyn2_road)  # the DLL copies one after the other (see above)
+endif()
 # FMUs for co-simulation (fdgen.fmu): one shared library with the FMI 2.0 and 3.0 functions
 # serves every model (the model file is in the resources of the FMU). The runtime is compiled
 # into it again, without KLU (LGPL, a shared library elsewhere): an FMU carries no other shared
@@ -242,6 +274,12 @@ if(SKBUILD)
     set_target_properties(freedyn2_run freedyn2_road ${FD_MODAL_TARGETS} PROPERTIES INSTALL_RPATH "$ORIGIN")
   endif()
   install(TARGETS freedyn2_run freedyn2_road ${FD_MODAL_TARGETS} RUNTIME DESTINATION fdgen/bin)
+  if(FD_BUILD_ADJOINT)
+    if(UNIX AND NOT APPLE)
+      set_target_properties(freedyn2_adjoint PROPERTIES INSTALL_RPATH "$ORIGIN")
+    endif()
+    install(TARGETS freedyn2_adjoint RUNTIME DESTINATION fdgen/bin)
+  endif()
   install(TARGETS freedyn2_fmu RUNTIME DESTINATION fdgen/bin LIBRARY DESTINATION fdgen/bin)
   set(FD_SHARED_DEPS)
   foreach(t SuiteSparse::KLU SuiteSparse::BTF SuiteSparse::AMD SuiteSparse::COLAMD SuiteSparse::SuiteSparseConfig)
