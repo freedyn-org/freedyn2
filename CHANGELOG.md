@@ -20,6 +20,11 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Parameter identification: `freedyn2.identify(model, parameters, measurements)` fits numbers of a
+  model (parameters, any number of the model file by its path, with bounds) to measured curves, with
+  the gradient of the discrete adjoint method (one simulation forward and one backward per
+  evaluation) and a projected L-BFGS; `freedyn2.gradient` gives the cost and its gradient for an
+  optimizer of your own (fdgen.identify; docs: Python API, Parameter identification).
 - Discrete adjoint method (gradients for parameter identification and optimal control): the
   program `freedyn2_adjoint` simulates a model and computes the gradient of a cost (least squares of
   output channels against reference curves or targets, over time or at the end) with respect to the

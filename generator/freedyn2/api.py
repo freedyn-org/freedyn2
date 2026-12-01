@@ -298,6 +298,81 @@ def run(model, end_time=None, step=None, output_step=None, params=None, inputs=N
 _run = run  # check(run=...) shadows it
 
 
+def _identification(model, parameters, measurements, weight, cost, end_time, step, inputs, options, workdir, profile,
+                    program):
+    """The fdgen.identify.Identification of the arguments of identify / gradient."""
+    from fdgen import identify as fid
+
+    model = load(model, profile)
+    if model.is_fds:
+        raise ModelError(f"{model.path.name}: parameter identification needs a .yaml model")
+    if isinstance(parameters, str):
+        parameters = [parameters]
+    if not isinstance(parameters, dict):
+        parameters = {k: None for k in parameters}
+    paths = {model._path_of(k): b for k, b in parameters.items()}
+    names = dict(zip(paths, parameters))
+    terms = list(cost)
+    for channel, ref in (measurements or {}).items():
+        w = weight.get(channel, 1.0) if isinstance(weight, dict) else weight
+        terms.append(("integral", channel, w, ref))
+    if not terms:
+        raise ValueError("no cost: give measurements ({channel: 'file.csv:column'}) or cost terms")
+    opts = list(_options(end_time, step, None, inputs, options))
+    try:
+        ident = fid.Identification(model.path, paths, terms, opts, model.overrides, workdir, program)
+    except FileNotFoundError as e:
+        raise RuntimeNotFoundError(str(e)) from None
+    return model, ident, names
+
+
+class Identified:
+    """The result of identify: values {name: value} (the names as given), start, cost,
+    start_cost, gradient, iterations, evaluations, converged, message, history ([{values, cost,
+    gradient}] per evaluation, model-file paths) and model (the Model with the values set)."""
+
+    def __init__(self, model, names, r):
+        rename = lambda d: {names[k]: v for k, v in d.items()}
+        self.values, self.start, self.gradient = rename(r["values"]), rename(r["start"]), rename(r["gradient"])
+        self.cost, self.start_cost = r["cost"], r["start_cost"]
+        self.iterations, self.evaluations, self.converged, self.message = (r["iterations"], r["evaluations"],
+                                                                         r["converged"], r["message"])
+        self.history = r["history"]
+        self.model = model.with_parameters(r["values"])
+
+    def __repr__(self):
+        vals = ", ".join(f"{k}={v:.6g}" for k, v in self.values.items())
+        return f"<freedyn2.Identified {vals}: cost {self.cost:.4g} (start {self.start_cost:.4g}), {self.message}>"
+
+
+def identify(model, parameters, measurements=None, weight=1.0, cost=(), end_time=None, step=None, inputs=None,
+             options=(), max_iter=50, gtol=1e-6, callback=None, workdir=None, profile="v2", program=None):
+    """Fit numbers of a model to measurements with the gradient of the discrete adjoint method
+    (docs/python-api.md, Parameter identification).
+
+    parameters: names or paths of the numbers (["k", "forces.tire.stiffness"]) or {name:
+    (lower, upper)} with bounds (None: none). measurements: {output channel: "file.csv:column"}
+    (the csv with the header t,NAME,...; linear between its rows), each a term 0.5 weight
+    integral (channel - measured)^2 dt; weight a number or {channel: number}. cost: further terms
+    of freedyn2_adjoint, (kind, channel, weight[, reference]). end_time, step, inputs, options as
+    for run (inputs over time: options=["--inputs", "u.csv"]). Starts at the values of the model
+    (with its params). callback(iteration, values, cost). An Identified."""
+    model, ident, names = _identification(model, parameters, measurements, weight, cost, end_time, step, inputs,
+                                          options, workdir, profile, program)
+    cb = (lambda k, v, f: callback(k, {names[p]: x for p, x in v.items()}, f)) if callback else None
+    return Identified(model, names, ident.run(max_iter=max_iter, gtol=gtol, callback=cb))
+
+
+def gradient(model, parameters, measurements=None, weight=1.0, cost=(), end_time=None, step=None, inputs=None,
+             options=(), workdir=None, profile="v2", program=None):
+    """The cost (as for identify) at the model's values and its gradient: (cost, {name: dcost/dvalue}),
+    one simulation forward and backward. For an optimizer of your own."""
+    model, ident, names = _identification(model, parameters, measurements, weight, cost, end_time, step, inputs,
+                                          options, workdir, profile, program)
+    J, g = ident.evaluate(ident.start)
+    return J, {names[p]: float(x) for p, x in zip(ident.paths, g)}
+
+
 class Report:
     """The checks of a model (and its results): summary, findings, references; passed: no
     errors and no failed references; str(report): the text of freedyn2 check."""

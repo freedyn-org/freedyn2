@@ -29,6 +29,8 @@ r.csv_path, r.log, r.simulation_seconds
 | `run(model, end_time=, step=, output_step=, params=, inputs=, options=, workdir=, profile=, runtime=)` | build and simulate a `Model` or a path; a `Result` |
 | `check(model, results=None, run=False, **run_kwargs)` | the [checks](reference/checks.md) of the model, and of its results (a `Result`, a CSV path, or `run=True`); a `Report` |
 | `sweep(model, parameter, values, jobs=None, **run_kwargs)` | one value over several, simulated in parallel; a list of `Result` |
+| `identify(model, parameters, measurements, weight=1, cost=(), end_time=, step=, inputs=, options=, max_iter=50, callback=)` | fit numbers of the model to measurements ([below](#parameter-identification)); an `Identified` |
+| `gradient(model, parameters, measurements, ...)` | the cost of `identify` and its gradient, `(cost, {name: dcost/dvalue})`: one simulation forward and backward |
 | `convert(path, output=None, profile="v2", force=False)` | write a legacy `.fds` model as a YAML model file, as [`freedyn2 convert`](cli.md#convert); its path |
 | `examples()`, `example_path(name)` | the example models: `{name: path}`; the path of one (`"quarter_car"`, `"compare/pendulum.fds"`) |
 | `__version__` | the version |
@@ -107,6 +109,49 @@ for k in (1e4, 2e4):
     for d in (500, 1000):
         r = freedyn2.run(path, params={"k": k, "d": d}, end_time=5)
 ```
+
+## Parameter identification
+
+`identify` fits numbers of a model to measured curves. It needs `freedyn2_adjoint` (built with
+the runtime): the gradient of the cost comes from the discrete adjoint method, one simulation
+forward and one backward per evaluation, however many numbers are fitted, and it is exact for the
+computed motion (not a difference quotient).
+
+```python
+import freedyn2
+
+fit = freedyn2.identify(
+    "quarter_car.yaml",
+    {"k_spring": (1000, None), "c_damper": (10, None)},        # names or paths, (lower, upper) bounds
+    {"body.R_z": "measured.csv:z_body", "wheel.R_z": "measured.csv:z_wheel"},
+    weight=1e4, end_time=1.5)
+fit.values        # {'k_spring': 30000.0, 'c_damper': 1500.0}
+fit.cost, fit.start_cost, fit.iterations, fit.evaluations, fit.converged, fit.message
+fit.model         # the Model with the fitted values: freedyn2.run(fit.model)
+```
+
+- **Measurements**: `{output channel: "file.csv:column"}`; the CSV has the header `t,NAME,...` and is
+  taken linear between its rows. Each gives the cost `0.5 weight integral (channel - measured)^2 dt`
+  over the simulated time; `weight` is one number or `{channel: number}` (e.g. one over the
+  variance of the sensor). A measurement sampled more coarsely than the time step is interpolated:
+  the fit then reproduces the interpolated curve, not the samples.
+- **Parameters**: a bare name is a model parameter, a path any number of the model file
+  (`"forces.spring.stiffness"`, `"bodies.arm.position.2"`), as for `params`. Numbers used in
+  formulas, force laws written as expressions and positions of bodies or joint points all work; a
+  number that moves a body or a joint point moves both consistently, so the gradient stays exact.
+- **Optimizer**: projected L-BFGS within the bounds (no dependencies), in the numbers divided by
+  their start values. A run that fails (a value far off) shortens the step. It stops when the
+  projected gradient has fallen to `gtol` of its start value or the cost no longer changes.
+- **Further cost terms** (`cost=[(kind, channel, weight, reference)]`): `kind` is `integral` or
+  `final` (the value at the end time), the reference a number or `"file.csv:column"`, e.g.
+  `("final", "arm.R_z", 10.0, 0.5)`.
+- `gradient(...)` gives the cost and its gradient at the model's values, for an optimizer of your
+  own.
+
+Not yet: initial velocities that do not fit the joints (the runtime projects them, and that
+projection is not differentiated), and numbers that change the structure of the model (a count, a
+switch). Design: [architecture,
+Discrete adjoint](architecture.md#discrete-adjoint).
 
 ## What it is not
 
