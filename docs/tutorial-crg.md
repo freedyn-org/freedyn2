@@ -6,8 +6,8 @@ the car is put together from hardpoints, what the tires and a sensor at the driv
 see, and why the washboard shakes the wheels so much. About 30 minutes.
 
 ```sh
-freedyn2 examples car_on_crg     # copies car_on_crg.yaml and data/test_track.crg
-freedyn2 view car_on_crg.yaml
+freedyn2 examples car_on_crg     # copies car_on_crg.fd2 and data/test_track.crg
+freedyn2 view car_on_crg.fd2
 ```
 
 ![The car on the washboard section](img/car-crg.png)
@@ -56,7 +56,7 @@ prints height, gradient and friction at both points: −5 cm in the left track, 
 
 ## 2. The car
 
-Open `car_on_crg.yaml`. The car is a chassis, four wheel carriers on vertical prismatic joints
+Open `car_on_crg.fd2`. The car is a chassis, four wheel carriers on vertical prismatic joints
 with spring-dampers, and four wheels on revolute joints. The geometry is written once, as
 [hardpoints](reference/hardpoints.md); the right side mirrors the left:
 

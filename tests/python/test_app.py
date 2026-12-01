@@ -83,11 +83,11 @@ def test_open_an_example_and_its_viewer(app, tmp_path):
     folder = tmp_path / "Documents" / "freedyn2"
     code, r = request(app.url() + "api/app/example", {"name": "double_pendulum", "folder": str(folder)})
     assert code == 200, r
-    assert r["url"] == "/m/1/" and r["window"] is False and Path(r["path"]) == folder / "double_pendulum.yaml"
+    assert r["url"] == "/m/1/" and r["window"] is False and Path(r["path"]) == folder / "double_pendulum.fd2"
     state = wait_ready(app, 1)
-    assert state["status"] == "ready" and state["model_file"] == str(folder / "double_pendulum.yaml")
+    assert state["status"] == "ready" and state["model_file"] == str(folder / "double_pendulum.fd2")
     code, page = request(app.url(1))
-    assert b'<script src="/app/shell.js"></script>' in page and b"double_pendulum.yaml - freedyn2" in page
+    assert b'<script src="/app/shell.js"></script>' in page and b"double_pendulum.fd2 - freedyn2" in page
     assert b"viewer.js" in page  # the viewer's own page
     code, scene = request(app.url(1) + "api/scene")
     assert code == 200 and len(scene["bodies"]) == 2
@@ -101,7 +101,7 @@ def test_open_an_example_and_its_viewer(app, tmp_path):
     # again: the copy is kept (not overwritten), a second view of it opens
     code, r2 = request(app.url() + "api/app/example", {"name": "double_pendulum", "folder": str(folder)})
     assert r2["copied"] == [] and r2["id"] == 2
-    assert [Path(e["path"]) for e in request(app.url() + "api/app/recent")[1]] == [folder / "double_pendulum.yaml"]
+    assert [Path(e["path"]) for e in request(app.url() + "api/app/recent")[1]] == [folder / "double_pendulum.fd2"]
     code, s = request(app.url() + "api/app/status")
     assert [o["id"] for o in s["open"]] == [1, 2]
     app.close_model(1)
@@ -110,22 +110,22 @@ def test_open_an_example_and_its_viewer(app, tmp_path):
 
 def test_example_with_data_files(tmp_path):
     path, copied = server.copy_example("car_on_crg", tmp_path / "ex")
-    assert path == tmp_path / "ex" / "car_on_crg.yaml" and path.is_file()
+    assert path == tmp_path / "ex" / "car_on_crg.fd2" and path.is_file()
     assert (tmp_path / "ex" / "data" / "test_track.crg").is_file() and len(copied) >= 2
     with pytest.raises(ValueError, match="no example"):
         server.copy_example("nope", tmp_path)
 
 
 def test_open_by_path_and_upload(app, tmp_path):
-    model = (ROOT / "examples" / "double_pendulum.yaml").read_text(encoding="utf-8")
-    (tmp_path / "m.yaml").write_text(model, encoding="utf-8")
-    code, r = request(app.url() + "api/app/open", {"path": f'"{tmp_path / "m.yaml"}"'})  # quotes of "copy as path"
+    model = (ROOT / "examples" / "double_pendulum.fd2").read_text(encoding="utf-8")
+    (tmp_path / "m.fd2").write_text(model, encoding="utf-8")
+    code, r = request(app.url() + "api/app/open", {"path": f'"{tmp_path / "m.fd2"}"'})  # quotes of "copy as path"
     assert code == 200 and r["id"] == 1
-    code, err = request(app.url() + "api/app/open", {"path": str(tmp_path / "missing.yaml")})
+    code, err = request(app.url() + "api/app/open", {"path": str(tmp_path / "missing.fd2")})
     assert code == 400 and "no such file" in err["error"]
     code, err = request(app.url() + "api/app/open", {"path": str(tmp_path)})
     assert code == 400
-    code, r = request(app.url() + "api/app/upload", {"name": "up.yaml", "text": model})
+    code, r = request(app.url() + "api/app/upload", {"name": "up.fd2", "text": model})
     assert code == 200 and Path(r["path"]).read_text(encoding="utf-8") == model
     assert userdirs.data_dir() in Path(r["path"]).parents
     assert request(app.url() + "api/app/upload", {"name": "x.exe", "text": "MZ"})[0] == 400
@@ -133,23 +133,23 @@ def test_open_by_path_and_upload(app, tmp_path):
 
 
 def test_new_model(app, tmp_path):
-    """new model: an empty model file <name>.yaml in the folder, opened; the viewer has it as a new
+    """new model: an empty model file <name>.fd2 in the folder, opened; the viewer has it as a new
     model (status empty, no error); an existing file is kept and is an error."""
     code, r = request(app.url() + "api/app/new", {"name": "crane", "folder": str(tmp_path / "models")})
-    assert code == 200 and Path(r["path"]) == tmp_path / "models" / "crane.yaml"
+    assert code == 200 and Path(r["path"]) == tmp_path / "models" / "crane.fd2"
     assert Path(r["path"]).read_text(encoding="utf-8") == ""
     t0 = time.time()
     while (state := request(app.url(r["id"]) + "api/state")[1])["status"] == "loading" and time.time() - t0 < 30:
         time.sleep(0.1)
     assert state["status"] == "empty" and state["error"] == ""
-    code, err = request(app.url() + "api/app/new", {"name": "crane.yaml", "folder": str(tmp_path / "models")})
+    code, err = request(app.url() + "api/app/new", {"name": "crane.fd2", "folder": str(tmp_path / "models")})
     assert code == 400 and "exists already" in err["error"]
     assert request(app.url() + "api/app/new", {"name": "crane<2>", "folder": str(tmp_path)})[0] == 400
 
 
 def test_only_its_own_pages(app):
     """POSTs from another origin, and requests for another host name (DNS rebinding), are refused."""
-    code, _ = request(app.url() + "api/app/open", {"path": "x.yaml"}, {"Origin": "http://evil.example"})
+    code, _ = request(app.url() + "api/app/open", {"path": "x.fd2"}, {"Origin": "http://evil.example"})
     assert code == 403
     assert request(app.url() + "api/app/status", headers={"Host": "evil.example"})[0] == 403
     assert request(app.url() + "api/app/handoff", {"paths": []})[0] == 403  # no token
@@ -166,7 +166,7 @@ def test_recent_list(tmp_path, home):
     assert recent.items() == []
     files = []
     for k in range(recent.MAX + 3):
-        f = tmp_path / f"m{k}.yaml"
+        f = tmp_path / f"m{k}.fd2"
         f.write_text("model: m\n")
         files.append(f)
         recent.add(f)
@@ -206,8 +206,8 @@ def test_single_instance_handoff(tmp_path, home):
     try:
         data = instance.read()
         assert data["port"] == a.port and data["token"] == a.token
-        model = tmp_path / "dp.yaml"
-        model.write_text((ROOT / "examples" / "double_pendulum.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+        model = tmp_path / "dp.fd2"
+        model.write_text((ROOT / "examples" / "double_pendulum.fd2").read_text(encoding="utf-8"), encoding="utf-8")
         shown = []
         a.show = lambda vid=None: shown.append(vid)
         assert instance.hand_off([model]) is True
@@ -220,11 +220,11 @@ def test_single_instance_handoff(tmp_path, home):
         while len(shown) < 2 and time.time() - t0 < 10:
             time.sleep(0.05)
         assert shown[1] is None  # the start page
-        assert instance.hand_off([tmp_path / "missing.yaml"]) is True  # taken; the error is shown by the app
+        assert instance.hand_off([tmp_path / "missing.fd2"]) is True  # taken; the error is shown by the app
         t0 = time.time()
         while not a.errors and time.time() - t0 < 10:
             time.sleep(0.05)
-        assert "missing.yaml" in a.errors[0]["message"]
+        assert "missing.fd2" in a.errors[0]["message"]
         bad = {"Content-Type": "application/json", instance.HEADER: "wrong"}
         assert request(a.url() + "api/app/handoff", {"paths": []}, bad)[0] == 403
     finally:
@@ -383,8 +383,8 @@ def test_the_app_in_browser_mode(monkeypatch, home, tmp_path):
             time.sleep(0.05)
         port = instance.read()["port"]
         assert opened == [f"http://127.0.0.1:{port}/"]  # the start page
-        model = tmp_path / "dp.yaml"
-        model.write_text((ROOT / "examples" / "double_pendulum.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+        model = tmp_path / "dp.fd2"
+        model.write_text((ROOT / "examples" / "double_pendulum.fd2").read_text(encoding="utf-8"), encoding="utf-8")
         assert fdapp.main([str(model)]) == 0  # a second start: handed over, done
         t0 = time.time()
         while len(opened) < 2 and time.time() - t0 < 20:
@@ -424,7 +424,7 @@ class FakeWebview:
 
         def create_file_dialog(self, kind, **kw):
             self.dialogs.append((kind, kw))
-            return ("/models/a.yaml",) if kind == FakeWebview.FileDialog.OPEN else ("/models",)
+            return ("/models/a.fd2",) if kind == FakeWebview.FileDialog.OPEN else ("/models",)
 
         def destroy(self):
             for f in self.events.closed:
@@ -454,8 +454,8 @@ def test_app_windows_with_pywebview(monkeypatch, tmp_path):
         assert fake.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] is True
         code, r = request(a.url() + "api/app/example", {"name": "double_pendulum", "folder": str(tmp_path)})
         assert r["window"] is True and fake.windows[1].url == a.url(1)  # a window of its own
-        assert fake.windows[1].title == f"double_pendulum.yaml - {server.TITLE}"
-        assert request(a.url() + "api/app/browse", {"kind": "model"})[1] == {"paths": ["/models/a.yaml"]}
+        assert fake.windows[1].title == f"double_pendulum.fd2 - {server.TITLE}"
+        assert request(a.url() + "api/app/browse", {"kind": "model"})[1] == {"paths": ["/models/a.fd2"]}
         assert request(a.url() + "api/app/browse", {"kind": "folder"})[1] == {"paths": ["/models"]}
         assert "yaml" in fake.windows[1].dialogs[0][1]["file_types"][0]
         assert request(a.url() + "api/app/status")[1]["native"] is True

@@ -173,7 +173,7 @@ drag = "freedyn2_drag:extension"
 `pip install .` and freedyn2 uses it. While developing, without installing:
 
 ```sh
-FREEDYN2_EXTENSIONS=freedyn2_drag PYTHONPATH=path/to/the/package freedyn2 run model.yaml
+FREEDYN2_EXTENSIONS=freedyn2_drag PYTHONPATH=path/to/the/package freedyn2 run model.fd2
 ```
 
 ## 6. Testing

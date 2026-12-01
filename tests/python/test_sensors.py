@@ -25,7 +25,7 @@ def runtime():
 
 
 def run(model, tmp_path):
-    path, out = tmp_path / f"{model['model']}.yaml", tmp_path / f"{model['model']}.csv"
+    path, out = tmp_path / f"{model['model']}.fd2", tmp_path / f"{model['model']}.csv"
     path.write_text(yaml.safe_dump(model))
     assert cli.main(["run", str(path), "-o", str(out)]) == 0
     rows = list(csv.DictReader(open(out)))

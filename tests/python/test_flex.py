@@ -154,7 +154,7 @@ def runtime():
 
 
 def build_run(model, work):
-    path = work / f"{model['model']}.yaml"
+    path = work / f"{model['model']}.fd2"
     path.write_text(yaml.safe_dump(model))
     fdm, _, _ = cli.build(path, work, "v2")
     cli.simulate(cli.find_runtime(), fdm, work / "r.csv")

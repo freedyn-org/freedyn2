@@ -5,6 +5,16 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+### Changed
+
+- Model files end in **`.fd2`** (the content is YAML as before). The extension tells model files
+  from other YAML files (`freedyn2 examples`, the API's `examples()` and the app list `.fd2`
+  files only) and gives them their own file type: the Windows installer associates `.fd2` with
+  freedyn2 (task `assocfd2`, on by default; double click and icon). `convert`,
+  `import-onshape`, *new model* and the examples write `.fd2`. Model files of the release
+  candidates (`.yaml`, `.yml`) are still read, run and edited; renamed to `.fd2` they are the same
+  model. Syntax highlighting elsewhere: docs/reference/model-file.md.
+
 ### Fixed
 
 - Flexible bodies from beam elements (CBAR, PBARL ROD): the inertia invariants were integrated

@@ -2,7 +2,7 @@
 
 The responses have the structure of the Onshape REST API v6 (assembly definition with mate
 features, part mass properties, STL export), built by hand: no network, no API keys. The
-pendulum assembly is examples/pendulum.yaml modelled in Onshape (the rod drawn along z in its
+pendulum assembly is examples/pendulum.fd2 modelled in Onshape (the rod drawn along z in its
 part studio, turned onto global x by its occurrence transform); imported, it must move as the
 example does.
 """
@@ -78,7 +78,7 @@ def props(mass, centroid, moments, axes=np.eye(3)):
 
 
 def pendulum():
-    """examples/pendulum.yaml in Onshape: a fixed base, the rod (along z in its part studio)."""
+    """examples/pendulum.fd2 in Onshape: a fixed base, the rod (along z in its part studio)."""
     hinge_global = cs([0, 0, 0], x=[1, 0, 0], z=[0, 1, 0])
     hinge_rod = cs([0, 0, 0], x=RY90.T @ [1, 0, 0], z=RY90.T @ [0, 1, 0])  # the same frame, rod coordinates
     root = {"instances": [instance("I1", "Base <1>", "JB"), instance("I2", "Rod <1>", "JR")],
@@ -106,7 +106,7 @@ def test_api_keys_required(monkeypatch):
 
 def test_pendulum(tmp_path):
     out, warnings = onshape.import_onshape(URL, tmp_path, client=Client(*pendulum()))
-    assert out == tmp_path / "pendulum.yaml" and warnings == []
+    assert out == tmp_path / "pendulum.fd2" and warnings == []
     m = yaml.safe_load(out.read_text())
     rod = m["bodies"]["rod_1"]
     assert rod["mass"] == 1.0
@@ -135,7 +135,7 @@ def test_pendulum_moves_as_the_example(tmp_path):
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
     out, _ = onshape.import_onshape(URL, tmp_path, client=Client(*pendulum()), meshes=False)
-    for model, csv_path in ((out, tmp_path / "a.csv"), (ROOT / "examples" / "pendulum.yaml", tmp_path / "b.csv")):
+    for model, csv_path in ((out, tmp_path / "a.csv"), (ROOT / "examples" / "pendulum.fd2", tmp_path / "b.csv")):
         assert cli.main(["run", str(model), "-o", str(csv_path), "--", "--end-time", "2"]) == 0
     a, b = (list(csv.DictReader(open(p))) for p in (tmp_path / "a.csv", tmp_path / "b.csv"))
     for axis in "xyz":
@@ -180,7 +180,7 @@ def mechanism():
 
 
 def test_mechanism(tmp_path):
-    out, warnings = onshape.import_onshape(URL, tmp_path / "m.yaml", client=Client(*mechanism(), name="Mechanism"))
+    out, warnings = onshape.import_onshape(URL, tmp_path / "m.fd2", client=Client(*mechanism(), name="Mechanism"))
     m = yaml.safe_load(out.read_text())
     assert set(m["bodies"]) == {"crank_1", "carriage_1"}  # the screw is part of the crank, the block of the carriage
     crank, carriage = m["bodies"]["crank_1"], m["bodies"]["carriage_1"]
@@ -208,16 +208,16 @@ def test_massless_body_is_an_error(tmp_path):
     mass["JR"] = props(0.0, [0, 0, 0], [0, 0, 0])
     with pytest.raises(ModelError, match="no mass.*Rod <1>"):
         onshape.import_onshape(URL, tmp_path, client=Client(asm, mass))
-    assert not (tmp_path / "pendulum.yaml").exists()
+    assert not (tmp_path / "pendulum.fd2").exists()
 
 
 def test_output_must_be_yaml(tmp_path):
-    with pytest.raises(ModelError, match=r"end in \.yaml"):
+    with pytest.raises(ModelError, match=r"end in \.fd2"):
         onshape.import_onshape(URL, tmp_path / "m.yam", client=Client(*pendulum()))
 
 
 def test_existing_file_needs_force(tmp_path):
-    (tmp_path / "pendulum.yaml").write_text("x")
+    (tmp_path / "pendulum.fd2").write_text("x")
     with pytest.raises(ModelError, match="exists"):
         onshape.import_onshape(URL, tmp_path, client=Client(*pendulum()))
     onshape.import_onshape(URL, tmp_path, client=Client(*pendulum()), force=True)

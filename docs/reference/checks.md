@@ -4,9 +4,9 @@ A model has to be checkable faster than it can be built. `freedyn2 check`, the v
 *Checks* panel and the assistant's `validate` and `check` tools report the same findings:
 
 ```sh
-freedyn2 check model.yaml             # the model alone
-freedyn2 check model.yaml --run       # and its results
-freedyn2 check model.yaml result.csv  # and these results
+freedyn2 check model.fd2             # the model alone
+freedyn2 check model.fd2 --run       # and its results
+freedyn2 check model.fd2 result.csv  # and these results
 ```
 
 The exit status is 1 if there is an error or a failed reference – usable in CI.

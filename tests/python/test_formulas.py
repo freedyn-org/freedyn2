@@ -70,7 +70,7 @@ def test_tuning_a_parameter_moves_its_formulas(tmp_path):
 
     m = model()
     assert validate(apply_overrides(model(), {"parameters.k": 300.0}))["forces"][0]["stiffness"] == 600.0
-    path = tmp_path / "m.yaml"
+    path = tmp_path / "m.fd2"
     path.write_text(yaml.safe_dump(m))
     s = scene(validate(m))
     attach_sources(s, path)

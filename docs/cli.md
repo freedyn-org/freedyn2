@@ -1,17 +1,17 @@
 # Command line
 
 ```text
-freedyn2 run model.yaml [-o result.csv] [--workdir DIR] [-- runtime options]
-freedyn2 view model.yaml [result.csv] [--no-run] [--no-browser] [--export page.html] [--port N] [-- runtime options]
-freedyn2 check model.yaml [result.csv | --run] [-- runtime options]
+freedyn2 run model.fd2 [-o result.csv] [--workdir DIR] [-- runtime options]
+freedyn2 view model.fd2 [result.csv] [--no-run] [--no-browser] [--export page.html] [--port N] [-- runtime options]
+freedyn2 check model.fd2 [result.csv | --run] [-- runtime options]
 freedyn2 examples [name [-o DIR]]
-freedyn2 convert model.fds [-o model.yaml] [--profile v2|legacy] [--force]
-freedyn2 rename model.yaml OLD NEW [--section SECTION]
+freedyn2 convert model.fds [-o model.fd2] [--profile v2|legacy] [--force]
+freedyn2 rename model.fd2 OLD NEW [--section SECTION]
 freedyn2 flex-info file.fdflex|file.mtx [--mtx OUT | --fdflex OUT]
-freedyn2 modal-stress model.yaml BODY [result.csv] [-o DIR] [-- runtime options]
-freedyn2 flex-export model.yaml BODY [-o body.bdf]
-freedyn2 fmu model.yaml [-o model.fmu] [--fmi 2|3]
-freedyn2 import-onshape <assembly address> [-o model.yaml] [--no-meshes] [--force | --update] [--record DIR]
+freedyn2 modal-stress model.fd2 BODY [result.csv] [-o DIR] [-- runtime options]
+freedyn2 flex-export model.fd2 BODY [-o body.bdf]
+freedyn2 fmu model.fd2 [-o model.fmu] [--fmi 2|3]
+freedyn2 import-onshape <assembly address> [-o model.fd2] [--no-meshes] [--force | --update] [--record DIR]
 freedyn2 gui [model ...] [--browser] [--port N] [--new-instance]
 freedyn2 update-check
 freedyn2 mcp [--workdir DIR]
@@ -23,7 +23,7 @@ freedyn2 compare model.fds ... --legacy <FreeDyn>
 
 | command | |
 |---|---|
-| `run` | read the model (`.yaml`, or a legacy `.fds`), build it (and its plugin), simulate; reports build and simulation time |
+| `run` | read the model (`.fd2`, or a legacy `.fds`), build it (and its plugin), simulate; reports build and simulation time |
 | `view` | the [viewer](viewer.md) in the browser; simulates again on every save |
 | `check` | the [checks](reference/checks.md) of the model and its results; exit status 1 on errors or failed references |
 | `examples` | list the example models that come with freedyn2, or copy one into the current directory |
@@ -50,20 +50,20 @@ freedyn2's. `--runtime PATH` (of these commands) uses another `freedyn2_run`, as
 ## convert
 
 ```sh
-freedyn2 convert crank.fds                      # crank.yaml next to it
-freedyn2 convert crank.fds -o models/crank.yaml --profile legacy
+freedyn2 convert crank.fds                      # crank.fd2 next to it
+freedyn2 convert crank.fds -o models/crank.fd2 --profile legacy
 ```
 
 writes the model that `run`, `view` and `check` read from the `.fds` as a YAML
 [model file](reference/model-file.md): the elements in the order of the `.fds`, comments naming
 the `.fds` blocks they come from (`BodyID`, `ConstraintID`, …), every number exactly as
-imported. The YAML runs as the `.fds` does with the same profile: `freedyn2 run crank.yaml`
+imported. The YAML runs as the `.fds` does with the same profile: `freedyn2 run crank.fd2`
 gives the results of `freedyn2 run crank.fds --profile v2` (with `--profile legacy`: of
 `--profile legacy`; no `--profile` is needed for the YAML, it carries the settings).
 
 | option | |
 |---|---|
-| `-o FILE` | the YAML file, or a directory for `<model>.yaml` in it (default: next to the `.fds`) |
+| `-o FILE` | the YAML file, or a directory for `<model>.fd2` in it (default: next to the `.fds`) |
 | `--profile v2\|legacy` | the solver settings (and, for `legacy`, the Euler-parameter bodies) written to the YAML; default `v2` |
 | `--force` | overwrite an existing file (without it, `convert` stops) |
 
@@ -83,8 +83,8 @@ gives the results of `freedyn2 run crank.fds --profile v2` (with `--profile lega
 ## rename
 
 ```sh
-freedyn2 rename crank.yaml rod1 crank_arm
-freedyn2 rename car.yaml wheel_center hub_point --section points   # a sensor has the name too
+freedyn2 rename crank.fd2 rod1 crank_arm
+freedyn2 rename car.fd2 wheel_center hub_point --section points   # a sensor has the name too
 ```
 
 renames an element (body, joint, force, sensor, driver, output, measure, parameter, input,
@@ -118,8 +118,8 @@ section:
 | `--inputs FILE.csv` | runtime inputs over time: header `t,NAME,...`, linear between the rows, held before the first and after the last; a step uses the value at its end time |
 
 ```sh
-freedyn2 run model.yaml -- --end-time 2 --step 1e-4
-freedyn2 run examples/input_oscillator.yaml -- --input F=1.5 --inputs ramp.csv
+freedyn2 run model.fd2 -- --end-time 2 --step 1e-4
+freedyn2 run examples/input_oscillator.fd2 -- --input F=1.5 --inputs ramp.csv
 ```
 
 ## setup-mcp

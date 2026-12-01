@@ -1,5 +1,5 @@
 Header freeDynHeader
-% freedyn2: forced damped oscillator (same model as examples/forced_oscillator.yaml): GenericForce with measures and parameters
+% freedyn2: forced damped oscillator (same model as examples/forced_oscillator.fd2): GenericForce with measures and parameters
 EndHeader
 %
 %---------------- Rigid Bodies ------------------------

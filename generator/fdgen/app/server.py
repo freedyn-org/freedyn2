@@ -14,7 +14,7 @@ GET  /api/app/examples  the examples that come with FreeDyn [{name, title}]
 POST /api/app/open      {path}: open a model -> {id, url, window}
 POST /api/app/upload    {name, text}: a model file sent by the browser, kept in data_dir()/uploads
 POST /api/app/example   {name, folder}: copy an example (and its data files) there and open it
-POST /api/app/new       {name, folder}: a new, empty model file <name>.yaml there, opened (the
+POST /api/app/new       {name, folder}: a new, empty model file <name>.fd2 there, opened (the
                         viewer starts it from a pendulum in its editor)
 POST /api/app/browse    {kind: model | folder}: the native file dialog (app window only)
 POST /api/app/recent    {remove: path} | {clear: true}
@@ -39,13 +39,13 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from .. import __version__, update, userdirs
+from ..files import MODEL_SUFFIX, MODEL_SUFFIXES
 from ..view import server as view_server
 from . import instance, recent
 
 WEB = Path(__file__).resolve().parent / "web"
 ICON = Path(__file__).resolve().parent / "freedyn2.png"
 DOCS = "https://freedyn-org.github.io/freedyn2/"
-MODEL_SUFFIXES = (".yaml", ".yml", ".fds")
 PREFERRED_PORT = 8767  # a fixed origin keeps the viewer's settings (local storage) between starts
 IDLE_SECONDS = 180  # browser mode: no page asked for so long -> the app ends (tabs closed)
 TITLE = "freedyn2"  # the version: start page, freedyn2 --version
@@ -87,14 +87,14 @@ def list_examples():
 
 
 def new_model(name, folder):
-    """A new, empty model file folder/<name>.yaml (the viewer starts an empty model file from a
+    """A new, empty model file folder/<name>.fd2 (the viewer starts an empty model file from a
     pendulum in its editor); an existing file is kept: an error."""
     stem = Path(name.strip()).stem if name.strip() else "my_model"
     if not re.fullmatch(r"[A-Za-z0-9_\-. ]+", stem):
         raise ValueError(f"{stem!r}: a file name of letters, digits, _ and -")
     folder = Path(folder).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{stem}.yaml"
+    path = folder / f"{stem}{MODEL_SUFFIX}"
     if path.exists():
         raise ValueError(f"{path} exists already: open it, or choose another name")
     path.write_text("", encoding="utf-8")
@@ -188,7 +188,7 @@ class App:
         """A View of the model file (simulated in the background); its id."""
         path = Path(path).expanduser()
         if path.suffix.lower() not in MODEL_SUFFIXES:
-            raise ValueError(f"{path.name}: not a model file (.yaml or .fds)")
+            raise ValueError(f"{path.name}: not a model file (.fd2 or .fds)")
         if not path.is_file():
             raise ValueError(f"{path}: no such file")
         path = path.resolve()
@@ -277,7 +277,7 @@ class App:
         if url == "/api/app/upload":
             name = Path(str(body["name"])).name
             if Path(name).suffix.lower() not in MODEL_SUFFIXES:
-                raise ValueError(f"{name}: not a model file (.yaml or .fds)")
+                raise ValueError(f"{name}: not a model file (.fd2 or .fds)")
             folder = userdirs.data_dir() / "uploads" / time.strftime("%Y%m%d-%H%M%S")
             folder.mkdir(parents=True, exist_ok=True)
             data = base64.b64decode(body["base64"]) if "base64" in body else str(body["text"]).encode("utf-8")

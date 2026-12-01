@@ -21,7 +21,7 @@ def runtime():
 def run(tmp_path, m, name):
     d = tmp_path / name
     d.mkdir()
-    path = d / "m.yaml"
+    path = d / "m.fd2"
     path.write_text(yaml.safe_dump(m))
     fdm, _, _ = cli.build(path, d)
     cli.simulate(cli.find_runtime(), fdm, d / "r.csv")

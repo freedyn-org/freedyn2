@@ -1,7 +1,7 @@
 # Python API
 
 `import freedyn2` loads, runs, checks and sweeps models from Python; results come as numpy
-arrays. It does what the [command line](cli.md) does: read the model (`.yaml` or a legacy
+arrays. It does what the [command line](cli.md) does: read the model (`.fd2` or a legacy
 `.fds`), write the runtime model file, compile the model plugin if the model needs one, run
 `freedyn2_run` in a subprocess and read its result CSV. The package comes with
 `pip install freedyn2`; from the sources, `PYTHONPATH=generator` and a built `build/freedyn2_run`.
@@ -9,7 +9,7 @@ arrays. It does what the [command line](cli.md) does: read the model (`.yaml` or
 ```python
 import freedyn2
 
-m = freedyn2.load("model.yaml")                 # validated; ModelError if not
+m = freedyn2.load("model.fd2")                 # validated; ModelError if not
 m.name, m.parameters, m.bodies, m.joints, m.forces
 
 r = freedyn2.run(m, end_time=2, step=1e-3, params={"k": 2e4})
@@ -25,7 +25,7 @@ r.csv_path, r.log, r.simulation_seconds
 
 | | |
 |---|---|
-| `load(path, profile="v2", params=None)` | the `Model` of a `.yaml` or `.fds` file; `profile="legacy"`: `.fds` models with the legacy algorithms |
+| `load(path, profile="v2", params=None)` | the `Model` of a `.fd2` or `.fds` file; `profile="legacy"`: `.fds` models with the legacy algorithms |
 | `run(model, end_time=, step=, output_step=, params=, inputs=, options=, workdir=, profile=, runtime=)` | build and simulate a `Model` or a path; a `Result` |
 | `check(model, results=None, run=False, **run_kwargs)` | the [checks](reference/checks.md) of the model, and of its results (a `Result`, a CSV path, or `run=True`); a `Report` |
 | `sweep(model, parameter, values, jobs=None, **run_kwargs)` | one value over several, simulated in parallel; a list of `Result` |
@@ -37,7 +37,7 @@ r.csv_path, r.log, r.simulation_seconds
 
 - `params`: `{name: value}` sets values of the model file before it is validated, as the
   viewer's tuning sliders do. A bare name is a model parameter (`parameters` section), a path
-  any number of the file: `"forces.spring.stiffness"`, `"bodies.rod.position.2"`. `.yaml`
+  any number of the file: `"forces.spring.stiffness"`, `"bodies.rod.position.2"`. `.fd2`
   models only. `m.with_parameters({...})` gives the changed model; `m` stays as it is.
 - `end_time`, `step`, `output_step` override the model's `solver` section, `inputs`
   (`{name: value}`) sets [runtime inputs](reference/model-file.md#runtime-inputs), `options`
@@ -52,7 +52,7 @@ a YAML file, as `convert`:
 
 ```python
 m = freedyn2.load("crank.fds", profile="legacy")
-y = m.to_yaml("crank.yaml")                     # runs as crank.fds with --profile legacy
+y = m.to_yaml("crank.fd2")                     # runs as crank.fds with --profile legacy
 r = freedyn2.run(y)
 ```
 
@@ -83,7 +83,7 @@ r.to_pandas().describe()
 ```
 
 `freedyn2 examples quarter_car` copies the example next to the notebook to change it; the
-[viewer](viewer.md) (`freedyn2 view model.yaml`) shows the same model in 3D.
+[viewer](viewer.md) (`freedyn2 view model.fd2`) shows the same model in 3D.
 
 ## Parameter studies
 

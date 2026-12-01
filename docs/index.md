@@ -12,7 +12,7 @@ variants; an AI assistant can build and change the model through the same tools 
 
 ## What it is good at
 
-- **Models as text.** A model is a YAML file of bodies, joints and forces, written by hand or
+- **Models as text.** A model is a YAML file (`.fd2`) of bodies, joints and forces, written by hand or
   by an assistant, reviewed like code, versioned with git. Every number can be a formula of
   named parameters: `stiffness: =k_front`.
 - **Checking before trusting.** The viewer and `freedyn2 check` find what is physically

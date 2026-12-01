@@ -5,13 +5,13 @@ runs, let freedyn2 simulate seven dampers at once, and read the trade-off betwee
 road holding off a key figure plot – then check it against the eigenvalues. About 20 minutes.
 
 ```sh
-freedyn2 examples quarter_car     # copies quarter_car.yaml into the current directory
-freedyn2 view quarter_car.yaml
+freedyn2 examples quarter_car     # copies quarter_car.fd2 into the current directory
+freedyn2 view quarter_car.fd2
 ```
 
 ## 1. The model
 
-Open `quarter_car.yaml` in an editor next to the viewer. It has two bodies – a quarter of the
+Open `quarter_car.fd2` in an editor next to the viewer. It has two bodies – a quarter of the
 car body (400 kg) and the wheel (40 kg) – each moving only vertically:
 
 ```yaml

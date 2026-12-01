@@ -34,7 +34,7 @@ NOISE = 1e-10  # absolute differences below this (and below 1e-9 of the values) 
 CONVENTIONS = """\
 # freedyn2 models: how to write them
 
-A model is a YAML file (JSON Schema: tool `schema`). Units are SI (m, kg, s, N, rad).
+A model is a YAML file named <model>.fd2 (JSON Schema: tool `schema`). Units are SI (m, kg, s, N, rad).
 All geometry is given GLOBALLY AT t = 0: body positions (center of mass), points of forces,
 joint locations, frames. Orientations are Euler parameters (unit quaternions)
 [theta0, theta1, theta2, theta3], theta0 the scalar part:
@@ -103,7 +103,7 @@ put the values a person will want to vary there and use them: every number may b
 
 
 def _example():
-    return resources.path("examples/double_pendulum.yaml").read_text(encoding="utf-8")
+    return resources.path("examples/double_pendulum.fd2").read_text(encoding="utf-8")
 
 
 def _describe(defs, name):
@@ -158,7 +158,7 @@ class Session:
         parts = [CONVENTIONS] + [e.conventions for e in extensions.extensions() if e.conventions]
         parts += ["# Element keys (from the schema)"]
         parts += [_describe(defs, n) for n in ("body", "joint", "force", "measure", "shape", "solver") if n in defs]
-        parts += ["# Example (examples/double_pendulum.yaml)", "```yaml", _example().rstrip(), "```"]
+        parts += ["# Example (examples/double_pendulum.fd2)", "```yaml", _example().rstrip(), "```"]
         return "\n\n".join(parts)
 
     def schema(self, section=""):
@@ -546,7 +546,7 @@ def serve(workdir=None):
             raise SystemExit("freedyn2 mcp needs the MCP SDK: pip install mcp") from None
     session = Session(workdir)
     mcp = MCPServer("freedyn2", instructions=(
-        "freedyn2 multibody simulation. Call guide first; write models as YAML files; validate, simulate, "
+        "freedyn2 multibody simulation. Call guide first; write models as YAML files (<model>.fd2); validate, simulate, "
         "check and compare runs; open the viewer for the person (view) or look yourself (screenshot)."))
 
     @mcp.tool()

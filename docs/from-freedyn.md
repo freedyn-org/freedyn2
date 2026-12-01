@@ -85,15 +85,15 @@ channels are `crank.R_x`, `crank.omega_z` and so on.
 `freedyn2 convert` writes an `.fds` model as a YAML model file:
 
 ```sh
-freedyn2 convert crank.fds                     # crank.yaml, freedyn2 methods (profile v2)
-freedyn2 convert crank.fds -o crank_legacy.yaml --profile legacy
+freedyn2 convert crank.fds                     # crank.fd2, freedyn2 methods (profile v2)
+freedyn2 convert crank.fds -o crank_legacy.fd2 --profile legacy
 ```
 
 The YAML file is the model the importer reads from the `.fds`, in the order of the `.fds`,
 with comments naming the blocks (`BodyID`, `ConstraintID`, …). It carries the solver settings
 of the profile – the step size control of legacy FreeDyn (`adaptive`, `eps`, `step` as the
 largest step) and, with `--profile legacy`, the Euler-parameter bodies, the Negrut form of HHT
-and the legacy Newton rule – so `freedyn2 run crank.yaml` gives the results of
+and the legacy Newton rule – so `freedyn2 run crank.fd2` gives the results of
 `freedyn2 run crank.fds` with that profile (bitwise or to round-off; checked for every
 comparison model). Spline data files stay where they are, referenced relative to the YAML
 file. Joints, named by their `ConstraintID` in an `.fds`, get names that are identifiers

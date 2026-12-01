@@ -14,7 +14,7 @@ import threading
 from .. import userdirs
 
 log = logging.getLogger("freedyn2.app")
-MODEL_TYPES = ("FreeDyn models (*.yaml;*.yml;*.fds)", "All files (*.*)")
+MODEL_TYPES = ("freedyn2 models (*.fd2;*.fds;*.yaml;*.yml)", "All files (*.*)")
 
 
 def available():

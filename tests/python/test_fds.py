@@ -131,7 +131,7 @@ def test_modify_newmark_maps_to_element_option(tmp_path):
 def test_yaml_default_form(tmp_path):
     from fdgen.model import load_yaml, validate
 
-    m = validate(load_yaml(ROOT / "examples" / "free_body.yaml"))
+    m = validate(load_yaml(ROOT / "examples" / "free_body.fd2"))
     assert m["solver"]["form"] == "arnold_bruls"
     write_fdm(m, tmp_path / "m.fdm")
     assert "hht_form arnold_bruls" in (tmp_path / "m.fdm").read_text()

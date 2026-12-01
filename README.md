@@ -46,7 +46,7 @@ compiled runtime and its KLU libraries):
 ```sh
 uv tool install "freedyn2[gui,compiler]"   # with uv (https://docs.astral.sh/uv/): also installs a Python if needed
 pip install "freedyn2[gui,compiler]"       # or with pip, into the current environment
-freedyn2 run model.yaml                    # the command line: run, view, gui, check, examples, mcp, compare, doctor
+freedyn2 run model.fd2                    # the command line: run, view, gui, check, examples, mcp, compare, doctor
 ```
 
 Extras: `gui` (pywebview: `freedyn2 gui` in a window of its own), `compiler` (ziglang: a C
@@ -77,7 +77,7 @@ default linear solver when found), Python >= 3.10.
 python -m pip install -r requirements-dev.txt   # casadi, numpy, pyyaml, jsonschema, pytest, mcp, pyflakes
 cmake -S . -B build && cmake --build build -j && ctest --test-dir build --output-on-failure
 python -m pytest                                # generator and end-to-end tests (uses build/)
-python -m fdgen.cli run examples/pendulum.yaml  # the command line from the sources (PYTHONPATH=generator)
+python -m fdgen.cli run examples/pendulum.fd2  # the command line from the sources (PYTHONPATH=generator)
 ```
 
 `ctest -V` prints a `RESULT` line with the achieved error and its tolerance for every check.
@@ -98,16 +98,16 @@ cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && run-clang-tidy -p buil
 
 ```sh
 freedyn2 run model.fds [-o result.csv] [--profile v2|legacy] [-- runtime options]
-freedyn2 run examples/driven_rotor.yaml -- --end-time 2 --step 1e-4
+freedyn2 run examples/driven_rotor.fd2 -- --end-time 2 --step 1e-4
 ```
 
-`freedyn2 run` imports the model (`.yaml` or `.fds`), writes the runtime model file and, for
+`freedyn2 run` imports the model (`.fd2` or `.fds`), writes the runtime model file and, for
 models with expression forces or drivers, compiles the model plugin (cached), then runs
 `build/freedyn2_run` and reports build and simulation time. The steps can also be run
 separately:
 
 ```sh
-python -m fdgen examples/free_body.yaml -o out --models-only      # out/free_body.fdm
+python -m fdgen examples/free_body.fd2 -o out --models-only      # out/free_body.fdm
 build/freedyn2_run out/free_body.fdm -o free_body.csv [--alpha A] [--step H] [--tolerance E]
                    [--end-time T] [--linear-solver klu|sparselu|dense] [--step-log FILE]
 ```
@@ -116,9 +116,9 @@ build/freedyn2_run out/free_body.fdm -o free_body.csv [--alpha A] [--step H] [--
 
 ```python
 import freedyn2
-r = freedyn2.run("examples/forced_oscillator.yaml", end_time=2, params={"k": 400})
+r = freedyn2.run("examples/forced_oscillator.fd2", end_time=2, params={"k": 400})
 r.t, r["mass.R_z"], r.to_pandas()                    # numpy arrays; pandas if installed
-runs = freedyn2.sweep("examples/forced_oscillator.yaml", "k", [100, 200, 400])
+runs = freedyn2.sweep("examples/forced_oscillator.fd2", "k", [100, 200, 400])
 ```
 
 `freedyn2.load`, `run`, `check`, `sweep`, `examples`: the steps of `freedyn2 run`, with
@@ -127,10 +127,10 @@ exceptions instead of messages (`generator/freedyn2`, [`docs/python-api.md`](doc
 ## Viewer
 
 ```sh
-freedyn2 view examples/double_pendulum.yaml                 # simulate, show in the browser
-freedyn2 view model.yaml result.csv                         # show these results
-freedyn2 view model.yaml --no-run                           # the model at t = 0
-freedyn2 view model.yaml --export page.html -- --end-time 2 # one HTML file to pass on
+freedyn2 view examples/double_pendulum.fd2                 # simulate, show in the browser
+freedyn2 view model.fd2 result.csv                         # show these results
+freedyn2 view model.fd2 --no-run                           # the model at t = 0
+freedyn2 view model.fd2 --export page.html -- --end-time 2 # one HTML file to pass on
 ```
 
 `freedyn2 view` serves the viewer on `http://127.0.0.1:8765/` (`--port`) and opens the
@@ -191,7 +191,7 @@ dragged onto a plot; a click on a channel's label hides it, × removes it.
 ### Checking a model
 
 A model built by someone else (or by an assistant) has to be checkable faster than it can be
-built. `freedyn2 check model.yaml [result.csv | --run]` and the viewer's Checks panel report:
+built. `freedyn2 check model.fd2 [result.csv | --run]` and the viewer's Checks panel report:
 - errors: inertia no real body has (I1 + I2 < I3), springs whose points coincide, non-finite results;
 - likely slips: units (gravity, lengths, masses not in SI), a joint far from both its bodies,
   redundant constraints, a tire deep in the road at the start, drift of the Euler parameters;
@@ -464,7 +464,7 @@ affected models, not the architecture adapted. CI runs both levels when the repo
 | `generator/freedyn2/` | Python API (`import freedyn2`) |
 | `runtime/` | C++ runtime and `freedyn2_run` |
 | `schema/model.schema.json` | JSON Schema of the YAML input |
-| `examples/` | YAML models; `compare/*.fds` models compared with legacy FreeDyn; `data/` spline tables |
+| `examples/` | models (`.fd2`); `compare/*.fds` models compared with legacy FreeDyn; `data/` spline tables |
 | `legacy/` | Linux build of legacy FreeDyn, result readers, comparisons, independent references |
 | `tests/python`, `tests/cpp` | pytest and ctest suites |
 | `docs/` | architecture and reading guide, numerical findings |

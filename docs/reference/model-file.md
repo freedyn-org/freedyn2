@@ -1,7 +1,15 @@
 # The model file
 
-A model is one YAML file. It names the model, lists bodies, joints and forces, and says how
-long and with which step to simulate. Everything else is optional.
+A model is one YAML file with the extension `.fd2` (`pendulum.fd2`). It names the model, lists
+bodies, joints and forces, and says how long and with which step to simulate. Everything else is
+optional.
+
+The extension tells model files from other YAML files (configurations, data) and opens them in
+freedyn2 with a double click. The content is plain YAML: for syntax highlighting in another editor,
+map `.fd2` to YAML (VS Code: `"files.associations": {"*.fd2": "yaml"}`; GitHub: `*.fd2
+linguist-language=YAML` in `.gitattributes`). Model files of the release candidates before 0.1.0
+end in `.yaml` or `.yml`: freedyn2 still reads and edits them; renamed to `.fd2`, they are the same
+model.
 
 ```yaml
 model: oscillator             # the name of the model (results: oscillator.csv)

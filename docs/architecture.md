@@ -16,7 +16,7 @@ change to the solver.
 ## Data flow
 
 ```
- model.yaml ──┐                         generator (Python, CasADi)                runtime (C++)
+ model.fd2 ──┐                         generator (Python, CasADi)                runtime (C++)
               ├─> internal model ──┬──> library element types ──> C ──────┐
  model.fds ───┘   (dict, validated)│    (rigid body, joints, forces)       ├──> freedyn2_run ──> result.csv
    fdgen.fds      fdgen.model      │                                       │    model.cpp: read .fdm

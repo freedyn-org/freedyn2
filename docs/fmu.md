@@ -5,8 +5,8 @@ A freedyn2 model can be exported as a **Functional Mock-up Unit** for co-simulat
 Python with FMPy, an HIL or system simulation framework.
 
 ```sh
-freedyn2 fmu model.yaml                 # FMI 2.0: model.fmu next to the model file
-freedyn2 fmu model.yaml --fmi 3 -o car.fmu
+freedyn2 fmu model.fd2                 # FMI 2.0: model.fmu next to the model file
+freedyn2 fmu model.fd2 --fmi 3 -o car.fmu
 ```
 
 ## What the FMU has

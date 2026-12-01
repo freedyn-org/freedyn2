@@ -9,7 +9,7 @@
 ; the old one (same AppId). Independent of the legacy FreeDyn (other name, directory, file type ids).
 ;
 ; Silent:  freedyn2-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
-;            [/DIR="..."] [/COMPONENTS="core,compiler,examples"] [/TASKS="path,assocfds,openyaml,claudedesktop,desktopicon"]
+;            [/DIR="..."] [/COMPONENTS="core,compiler,examples"] [/TASKS="path,assocfd2,assocfds,openyaml,claudedesktop,desktopicon"]
 ;          (/TASKS replaces the default selection, /MERGETASKS adds to it; prefix ! deselects)
 ;          unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ; The uninstaller keeps the user data (%APPDATA%\freedyn2, %LOCALAPPDATA%\freedyn2).
@@ -103,8 +103,9 @@ Name: "examples"; Description: "Example models"; Types: full
 
 [Tasks]
 Name: "path"; Description: "Add the freedyn2 command to the PATH"; GroupDescription: "Command line:"
+Name: "assocfd2"; Description: "Open freedyn2 model files (.fd2) with freedyn2"; GroupDescription: "File types:"
 Name: "assocfds"; Description: "Open FreeDyn model files (.fds) with freedyn2"; GroupDescription: "File types:"; Flags: unchecked
-Name: "openyaml"; Description: "Add ""Open with freedyn2"" to .yaml files"; GroupDescription: "File types:"; Flags: unchecked
+Name: "openyaml"; Description: "Add ""Open with freedyn2"" to .yaml files (model files before 0.1.0)"; GroupDescription: "File types:"; Flags: unchecked
 Name: "claudedesktop"; Description: "Register the freedyn2 MCP server with Claude Desktop"; GroupDescription: "Assistants:"; Flags: unchecked
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -154,6 +155,16 @@ Name: "{group}\freedyn2 Examples"; Filename: "{app}\examples"; Components: examp
 
 [Registry]
 ; HKA: HKCU\Software\Classes for a per-user installation, HKLM for all users.
+; .fd2 (task assocfd2): freedyn2 as the default program, with its icon
+Root: HKA; Subkey: "Software\Classes\freedyn2.fd2"; ValueType: string; ValueName: ""; ValueData: "freedyn2 model"; Flags: uninsdeletekey; Tasks: assocfd2
+#ifdef HaveIcon
+Root: HKA; Subkey: "Software\Classes\freedyn2.fd2\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\freedyn2.ico"; Tasks: assocfd2
+#endif
+Root: HKA; Subkey: "Software\Classes\freedyn2.fd2\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{#GuiExe}"" ""%1"""; Tasks: assocfd2
+Root: HKA; Subkey: "Software\Classes\.fd2\OpenWithProgids"; ValueType: string; ValueName: "freedyn2.fd2"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assocfd2
+Root: HKA; Subkey: "Software\Classes\.fd2"; ValueType: string; ValueName: ""; ValueData: "freedyn2.fd2"; Flags: uninsdeletevalue; Tasks: assocfd2
+Root: HKA; Subkey: "Software\Classes\.fd2"; ValueType: string; ValueName: "Content Type"; ValueData: "application/yaml"; Flags: uninsdeletevalue; Tasks: assocfd2
+Root: HKA; Subkey: "Software\Classes\.fd2"; ValueType: string; ValueName: "PerceivedType"; ValueData: "text"; Flags: uninsdeletevalue; Tasks: assocfd2
 ; .fds (task assocfds): freedyn2 as the default program and in "Open with"
 Root: HKA; Subkey: "Software\Classes\freedyn2.fds"; ValueType: string; ValueName: ""; ValueData: "FreeDyn model"; Flags: uninsdeletekey; Tasks: assocfds
 #ifdef HaveIcon

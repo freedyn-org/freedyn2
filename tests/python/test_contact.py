@@ -82,7 +82,7 @@ def run(tmp_path, model, options=()):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    path = tmp_path / f"{model['model']}.yaml"
+    path = tmp_path / f"{model['model']}.fd2"
     path.write_text(yaml.safe_dump(model))
     fdm, _, _ = cli.build(path, tmp_path)
     out = tmp_path / "r.csv"
@@ -216,10 +216,10 @@ def spinning_impact_rk4(m, r, I, k, ex, d, mu, veps, vx, vz, w, g=G):
 
 
 def test_spinning_ball_impact(tmp_path):
-    """examples/bouncing_ball.yaml: thrown with backspin, the friction of the first impact reverses
+    """examples/bouncing_ball.fd2: thrown with backspin, the friction of the first impact reverses
     the spin and the ball leaves rolling; vx and the spin after it against an independent RK4
     integration of the planar impact with the same law."""
-    model = yaml.safe_load(open(ROOT / "examples" / "bouncing_ball.yaml"))
+    model = yaml.safe_load(open(ROOT / "examples" / "bouncing_ball.fd2"))
     model["solver"]["end_time"] = 0.6
     y, events, _ = run(tmp_path, model)
     b, f = model["bodies"]["ball"], model["forces"]["floor"]
