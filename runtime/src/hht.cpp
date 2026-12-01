@@ -357,6 +357,7 @@ void HhtIntegrator::initialize() {
   q_max_.assign(nv, 1.0);
   save_accepted();
   a_n_ = qdd_n_;  // pseudo-acceleration a_0 = qdd_0
+  if (accept_hook_) accept_hook_();
 }
 
 void HhtIntegrator::restart() {
@@ -583,6 +584,7 @@ StepResult HhtIntegrator::try_step(double h, double t_new) {
       a_n_[i] = gen_alpha_ ? c1_ * sys_.qdd[i] + c2_ * qdd_n_[i] + c3_ * a_n_[i]
                            : (1. + alpha_) * sys_.qdd[i] - alpha_ * qdd_n_[i];
   save_accepted();
+  if (accept_hook_) accept_hook_();
   newton_last_ = res.iterations;
   newton_total_ += res.iterations;
   ++n_steps_;

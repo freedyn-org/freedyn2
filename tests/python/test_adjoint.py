@@ -10,6 +10,8 @@ including their effect on the consistent initial accelerations, and with respect
 in every step must agree with central differences of the whole simulation.
 """
 
+from pathlib import Path
+
 import casadi as ca
 import numpy as np
 import pytest
@@ -72,6 +74,16 @@ def test_products_are_transposed_jacobians(name, rng):
         assert "adj_update" not in adj
     if "out" in elem.funs and elem.out.n_out():
         _check_vjp(elem.out, adj["adj_out"], lambda o: ca.vertcat(*[ca.densify(ca.vec(x)) for x in o]), rng)
+
+
+def test_products_finite_without_rotation():
+    """A body that does not turn (rotation increment exactly zero, a prismatic joint): the
+    products of the exponential map stay finite (reverse mode gave 0 * nan there)."""
+    lie = rigid_body.build()
+    adj = adjoint_functions("rigid_body", lie)["adj_update"]
+    o = adj(np.r_[0, 0, 0, 1, 0, 0, 0.0], np.zeros(6), np.ones(7))
+    np.testing.assert_allclose(_vec(o[1]), [1, 1, 1, 0.5, 0.5, 0.5])
+    assert np.all(np.isfinite(_vec(o[0])))
 
 
 def test_every_library_type_gets_its_roles():
@@ -330,3 +342,102 @@ def test_gradient_of_a_simulation_against_finite_differences(scheme):
             return theta, V
         ref = fd(perturb, 1e-5)
         assert abs(g_U[n, i] - ref) <= 1e-6 * abs(ref) + 1e-8, (n, i, g_U[n, i], ref)
+
+
+# --- the runtime (freedyn2_adjoint) ----------------------------------------------------------------
+
+def _program():
+    from fdgen import adjoint
+    try:
+        return adjoint.find_adjoint()
+    except FileNotFoundError:
+        pytest.skip("freedyn2_adjoint not built")
+
+
+def _with_p(fdm_text, element, slot, delta):
+    """The model file with p[slot] of the element changed by delta."""
+    out, inside = [], False
+    for line in fdm_text.splitlines():
+        if line.startswith("element "):
+            inside = line.split()[2] == element
+        if inside and line.startswith("p "):
+            v = line.split()[1:]
+            v[slot] = repr(float(v[slot]) + delta)
+            line = "p " + " ".join(v)
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+@pytest.fixture(scope="module")
+def oscillator(tmp_path_factory):
+    """examples/input_oscillator (an expression force with the input F, a driver with the input
+    z_set) with its adjoint plugin, Newton converged to round-off (for the finite differences),
+    an inputs file and a cost with a reference curve."""
+    from fdgen import adjoint, cli
+    _program()
+    d = tmp_path_factory.mktemp("oscillator")
+    root = Path(__file__).resolve().parents[2]
+    fdm, model, _ = cli.build(root / "examples" / "input_oscillator.yaml", d)
+    assert adjoint.generate_adjoint_plugin(model, d).is_file()
+    fdm.write_text(fdm.read_text().replace("newton_tol 1e-10", "newton_tol 1e-15"))
+    t = np.linspace(0, 1, 11)
+    np.savetxt(d / "u.csv", np.c_[t, 5 * np.sin(4 * t) + 1, 0.1 * t], delimiter=",", header="t,F,z_set", comments="")
+    tr = np.linspace(0, 1, 51)
+    np.savetxt(d / "ref.csv", np.c_[tr, 20 * np.sin(6 * tr)], delimiter=",", header="t,z", comments="")
+    cost = adjoint.write_cost(d / "cost.txt", [("integral", "z_mm.value", 1.0, "ref.csv:z"),
+                                               ("integral", "force.value", 0.01), ("final", "position.lambda", 0.5, 0.2)])
+    return d, fdm, cost
+
+
+OSC_OPTIONS = ["--end-time", "1", "--step", "0.005"]
+
+
+def test_runtime_gradient_against_finite_differences(oscillator):
+    """freedyn2_adjoint: the gradient with respect to element parameters (a body, the expression
+    force of a plugin) and to the rows of the inputs file equals central differences."""
+    from fdgen import adjoint
+    d, fdm, cost = oscillator
+    opts = OSC_OPTIONS + ["--inputs", str(d / "u.csv")]
+    g = adjoint.gradient(fdm, cost, opts, out=d / "g.json")
+    base = fdm.read_text()
+
+    def J(text=None, inputs=None):
+        f = d / "pert.fdm"  # next to the plugins it names
+        f.write_text(text or base)
+        o = list(OSC_OPTIONS) + ["--inputs", str(inputs or d / "u.csv")]
+        return adjoint.gradient(f, cost, o, out=d / "gp.json")["cost"]
+
+    params = {e["element"]: e for e in g["parameters"]}
+    for element, slot in [("mass", 0), ("drive", 0), ("drive", 1)]:  # mass; k, d of the force law
+        assert params[element]["free"][slot]
+        eps = 1e-5
+        fd = (J(_with_p(base, element, slot, eps)) - J(_with_p(base, element, slot, -eps))) / (2 * eps)
+        assert abs(params[element]["dJ_dp"][slot] - fd) <= 1e-6 * abs(fd), (element, slot)
+    u = np.loadtxt(d / "u.csv", delimiter=",", skiprows=1)
+    for row in (0, 4, 10):
+        def with_u(delta):
+            v = u.copy()
+            v[row, 1] += delta
+            np.savetxt(d / "up.csv", v, delimiter=",", header="t,F,z_set", comments="")
+            return J(inputs=d / "up.csv")
+        fd = (with_u(1e-4) - with_u(-1e-4)) / 2e-4
+        assert abs(g["input_series"]["F"][row] - fd) <= 1e-7 * abs(fd) + 1e-9, row
+    # the input slot of the force law is not a parameter: its gradient is that of the input
+    assert not params["drive"]["free"][2]
+
+
+def test_runtime_recording_leaves_the_simulation_unchanged(oscillator):
+    """The forward simulation of freedyn2_adjoint (recording every accepted step) gives the
+    results of freedyn2_run to the last bit."""
+    import subprocess
+    from fdgen import adjoint, cli
+    d, fdm, cost = oscillator
+    opts = OSC_OPTIONS + ["--inputs", str(d / "u.csv")]
+    subprocess.run([str(cli.find_runtime()), str(fdm), "-o", str(d / "run.csv"), *opts], check=True, capture_output=True)
+    subprocess.run([str(adjoint.find_adjoint()), str(fdm), "--cost", str(cost), "--result", str(d / "adj.csv"),
+                    "-o", str(d / "g2.json"), *opts], check=True, capture_output=True)
+    a = np.loadtxt(d / "run.csv", delimiter=",", skiprows=1)
+    b = np.loadtxt(d / "adj.csv", delimiter=",", skiprows=1)
+    assert a.shape == b.shape
+    np.testing.assert_allclose(a[:, 0], b[:, 0], rtol=1e-9)  # t: printed with 10 digits by freedyn2_run
+    np.testing.assert_array_equal(a[:, 1:], b[:, 1:])

@@ -109,6 +109,9 @@ class System {
   int output_index(const std::string& name) const;
 
  private:
+  // the discrete adjoint (adjoint.hpp) reads the elements; nothing here depends on it
+  friend class Adjoint;
+  friend class Trajectory;
   struct Instance {
     Instance(const ElementSpec& s, const fd_element_type& t);
     ElementSpec spec;  // copy, the System does not keep a reference to the Model
