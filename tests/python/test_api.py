@@ -27,7 +27,7 @@ def test_version_and_names():
 
 def test_examples():
     found = freedyn2.examples()
-    assert "pendulum" in found and found["pendulum"].suffix == ".yaml"
+    assert "pendulum" in found and found["pendulum"].suffix == ".fd2"
     assert freedyn2.example_path("pendulum") == found["pendulum"]
     assert freedyn2.example_path("compare/pendulum.fds").is_file()
     with pytest.raises(freedyn2.ModelError):
@@ -49,7 +49,7 @@ def test_load():
         m.with_parameters({"bodies.mass.mass": -1})
     fds = freedyn2.load(freedyn2.example_path("compare/pendulum.fds"), profile="legacy")
     assert fds.profile == "legacy" and len(fds.bodies) == 1
-    with pytest.raises(freedyn2.ModelError, match=".yaml models only"):
+    with pytest.raises(freedyn2.ModelError, match=".fd2 models only"):
         fds.with_parameters(k=1)
 
 
@@ -107,7 +107,7 @@ def test_check(runtime):
 
 
 def test_errors(runtime, tmp_path):
-    bad = tmp_path / "bad.yaml"
+    bad = tmp_path / "bad.fd2"
     bad.write_text("model: bad\nbodies: {}\n")
     with pytest.raises(freedyn2.ModelError):
         freedyn2.load(bad)

@@ -24,9 +24,9 @@ def road_height(x, y, road=ROUGH_ROAD):
 
 
 def car(road=None, end_time=1.0, shapes=True):
-    """The car of examples/car_on_crg.yaml (built-in tires, 14 DOF) on a road (default: the
+    """The car of examples/car_on_crg.fd2 (built-in tires, 14 DOF) on a road (default: the
     OpenCRG test track, as an absolute path; a dict: that road), for end_time seconds."""
-    m = yaml.safe_load((ROOT / "examples" / "car_on_crg.yaml").read_text())
+    m = yaml.safe_load((ROOT / "examples" / "car_on_crg.fd2").read_text())
     m["road"] = dict(road) if road is not None else {"crg": str(ROOT / "examples" / "data" / "test_track.crg")}
     m["solver"]["end_time"] = end_time
     if not shapes:

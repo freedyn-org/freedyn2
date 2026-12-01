@@ -1,7 +1,7 @@
 # Examples
 
 Every example comes with freedyn2: `freedyn2 examples` lists them, `freedyn2 examples NAME`
-copies one into the current directory, `freedyn2 view NAME.yaml` opens it.
+copies one into the current directory, `freedyn2 view NAME.fd2` opens it.
 
 The viewers on this page are the real viewer, exported with `freedyn2 view --export`: drag to
 rotate, space to play, click a channel to plot it. They run in your browser without freedyn2

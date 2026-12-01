@@ -51,7 +51,7 @@ def _channel(name, renames):
 @pytest.mark.parametrize("path", MODELS, ids=lambda p: p.relative_to(ROOT / "examples").as_posix())
 def test_converted_model_runs_as_the_fds(path, profile, tmp_path, capsys):
     _runtime()
-    out = tmp_path / "yaml" / f"{path.stem}.yaml"
+    out = tmp_path / "yaml" / f"{path.stem}.fd2"
     out.parent.mkdir()
     assert cli.main(["convert", str(path), "-o", str(out), "--profile", profile]) == 0
     raw = yaml.safe_load(out.read_text(encoding="utf-8"))
@@ -78,20 +78,20 @@ def test_converted_model_runs_as_the_fds(path, profile, tmp_path, capsys):
 
 def test_existing_file_needs_force(tmp_path):
     src = ROOT / "examples" / "compare" / "pendulum.fds"
-    out = tmp_path / "pendulum.yaml"
+    out = tmp_path / "pendulum.fd2"
     out.write_text("keep\n")
     with pytest.raises(ModelError, match="exists"):
         convert(src, out)
     assert out.read_text() == "keep\n"
     assert convert(src, out, force=True) == out
-    assert convert(src, tmp_path, profile="legacy", force=True) == out  # a directory: <stem>.yaml in it
+    assert convert(src, tmp_path, profile="legacy", force=True) == out  # a directory: <stem>.fd2 in it
     assert "element: rigid_body_euler" in out.read_text()
 
 
 def test_default_output_next_to_the_fds(tmp_path):
     src = tmp_path / "pendulum.fds"
     src.write_bytes((ROOT / "examples" / "compare" / "pendulum.fds").read_bytes())
-    assert convert(src) == tmp_path / "pendulum.yaml"
+    assert convert(src) == tmp_path / "pendulum.fd2"
 
 
 def test_largest_step_need_not_divide_the_output_step(tmp_path):
@@ -111,7 +111,7 @@ def test_largest_step_need_not_divide_the_output_step(tmp_path):
 
 def test_not_an_fds(tmp_path):
     with pytest.raises(ModelError, match="fds"):
-        convert(ROOT / "examples" / "pendulum.yaml", tmp_path / "x.yaml")
+        convert(ROOT / "examples" / "pendulum.fd2", tmp_path / "x.fd2")
 
 
 def test_unconvertible_names_are_reported(tmp_path):
@@ -135,15 +135,15 @@ def test_python_api(tmp_path):
     import freedyn2
 
     src = ROOT / "examples" / "compare" / "spline_spring.fds"
-    out = freedyn2.convert(src, tmp_path / "a.yaml", profile="legacy")
+    out = freedyn2.convert(src, tmp_path / "a.fd2", profile="legacy")
     assert freedyn2.load(out).data["bodies"]["mass"]["element"] == "rigid_body_euler"
     m = freedyn2.load(src, profile="legacy")
-    assert m.to_yaml(tmp_path / "b.yaml") == tmp_path / "b.yaml"
-    assert (tmp_path / "b.yaml").read_text() == out.read_text()
+    assert m.to_yaml(tmp_path / "b.fd2") == tmp_path / "b.fd2"
+    assert (tmp_path / "b.fd2").read_text() == out.read_text()
     with pytest.raises(freedyn2.ModelError, match="exists"):
-        m.to_yaml(tmp_path / "b.yaml")
+        m.to_yaml(tmp_path / "b.fd2")
     with pytest.raises(freedyn2.ModelError, match="YAML model already"):
-        freedyn2.load(out).to_yaml(tmp_path / "c.yaml")
+        freedyn2.load(out).to_yaml(tmp_path / "c.fd2")
 
 
 def test_legacy_ids_become_element_ids(tmp_path):
@@ -152,7 +152,7 @@ def test_legacy_ids_become_element_ids(tmp_path):
     from fdgen.convert import _FdsIds
     from fdgen.model import load_yaml, validate
 
-    out = convert(ROOT / "examples" / "compare" / "double_pendulum.fds", tmp_path / "dp.yaml")
+    out = convert(ROOT / "examples" / "compare" / "double_pendulum.fds", tmp_path / "dp.fd2")
     ids = validate(load_yaml(out), tmp_path)["ids"]
     assert ids["fds:body:1"] == ["bodies", "rod1"] and ids["fds:constraint:2"][0] == "joints"
     blocks = {k: [] for k in ("bodies", "joints", "motions", "forces", "measures")}

@@ -1,4 +1,4 @@
-# spring law of examples/spline_slider.yaml (linear data: the Akima spline is exactly linear)
+# spring law of examples/spline_slider.fd2 (linear data: the Akima spline is exactly linear)
    z [m]    F [N]
 -0.5 100.0
 -0.2 40.0

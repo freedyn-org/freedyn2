@@ -108,7 +108,7 @@ def test_without_points_nothing_changes():
 
 
 def test_double_wishbone_tuning_a_hardpoint_moves_its_joints():
-    raw = yaml.safe_load((ROOT / "examples" / "double_wishbone.yaml").read_text())
+    raw = yaml.safe_load((ROOT / "examples" / "double_wishbone.fd2").read_text())
     v = validate(copy.deepcopy(raw), base_dir=ROOT / "examples")
     assert v["point_refs"]["uca_front"]["users"] == ["uca_axis"] and v["point_refs"]["uca_axis"]["body"] == "uca"
     tuned = validate(apply_overrides(copy.deepcopy(raw), {"points.uca_outer.2": 0.50}), base_dir=ROOT / "examples")

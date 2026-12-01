@@ -95,7 +95,7 @@ def message_box(title, text):
 
 def _parser():
     ap = argparse.ArgumentParser(prog="freedyn2-gui", description=f"freedyn2 {__version__}: the app")
-    ap.add_argument("models", nargs="*", help="model files to open (.yaml, .fds); none: the start page")
+    ap.add_argument("models", nargs="*", help="model files to open (.fd2, .fds); none: the start page")
     ap.add_argument("--browser", action="store_true", help="the default web browser instead of an app window")
     ap.add_argument("--port", type=int, help="of the local server (default 8767, else any free one; 0: any)")
     ap.add_argument("--new-instance", action="store_true", help="do not hand the models to a running app")

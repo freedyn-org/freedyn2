@@ -20,7 +20,7 @@ def runtime():
 
 def eigenvalues(m, work):
     """Eigenvalues of model m (dict) about its consistent initial state."""
-    path = work / f"{m['model']}.yaml"
+    path = work / f"{m['model']}.fd2"
     path.write_text(yaml.safe_dump(m))
     fdm, _, _ = cli.build(path, work, "v2")
     cli.simulate(cli.find_runtime(), fdm, work / "r.csv")

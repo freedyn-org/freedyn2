@@ -36,8 +36,9 @@ side; each has its own Python.
     | C compiler (Zig) | on | for models with expression forces or drivers (see below) |
     | examples | on | the example models |
     | add to PATH | on | `freedyn2` in every command prompt |
+    | associate `.fd2` | on | double click opens a model in freedyn2, with its icon |
     | associate `.fds` | off | double click opens a legacy model in freedyn2 |
-    | "Open with freedyn2" for `.yaml` | off | in the context menu of model files |
+    | "Open with freedyn2" for `.yaml` | off | model files of the release candidates before 0.1.0 |
     | register with Claude Desktop | off | the [MCP server](assistants.md) for Claude Desktop |
     | desktop icon | off | |
 
@@ -117,7 +118,7 @@ files are never touched.
 
 ## A first model
 
-A pendulum: one rod on a hinge, released horizontally. Save this as `pendulum.yaml`:
+A pendulum: one rod on a hinge, released horizontally. Save this as `pendulum.fd2`:
 
 ```yaml
 model: pendulum
@@ -149,8 +150,8 @@ Three rules cover most of the format:
 ## Run it
 
 ```sh
-freedyn2 run pendulum.yaml            # writes pendulum.csv
-freedyn2 check pendulum.yaml --run    # plausibility checks of the model and its results
+freedyn2 run pendulum.fd2            # writes pendulum.csv
+freedyn2 check pendulum.fd2 --run    # plausibility checks of the model and its results
 ```
 
 The result is a CSV file with one column per channel: positions `rod.R_x`, velocities,
@@ -159,16 +160,16 @@ energy, joint forces … ([result channels](reference/results.md)).
 ## Look at it
 
 ```sh
-freedyn2 view pendulum.yaml
+freedyn2 view pendulum.fd2
 ```
 
 The browser opens with the model in 3D, a timeline and the list of channels. Click
-`rod.R_z` in the list to plot it, press space to play. Now edit `pendulum.yaml` – change the
+`rod.R_z` in the list to plot it, press space to play. Now edit `pendulum.fd2` – change the
 mass, move the hinge – and save: the viewer simulates again and shows the new run next to the
 old one. That loop, *edit, save, look*, is the whole idea; the [viewer page](viewer.md) shows
 everything else it can do.
 
-`freedyn2 gui pendulum.yaml` shows the same in a window of its own (with the `gui` extra or
+`freedyn2 gui pendulum.fd2` shows the same in a window of its own (with the `gui` extra or
 the Windows installer; the start menu entry **freedyn2** opens it with a start page).
 
 ![The pendulum in the viewer](img/pendulum.png)

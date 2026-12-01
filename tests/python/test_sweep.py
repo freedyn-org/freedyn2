@@ -45,7 +45,7 @@ def runtime():
 
 
 def test_sweep_runs_each_value(tmp_path, runtime):
-    model = pendulum(tmp_path / "p.yaml")
+    model = pendulum(tmp_path / "p.fd2")
     seen = []
     results = run_sweep(model, "parameters.m", [0.5, 1.0, 2.0, -1.0], runtime, tmp_path / "s",
                         done=lambda k, r: seen.append(k))
@@ -57,6 +57,6 @@ def test_sweep_runs_each_value(tmp_path, runtime):
 
 
 def test_sweep_stops(tmp_path, runtime):
-    model = pendulum(tmp_path / "p.yaml")
+    model = pendulum(tmp_path / "p.fd2")
     with pytest.raises(Cancelled):
         run_sweep(model, "parameters.m", [1.0, 2.0], runtime, tmp_path / "s", cancelled=lambda: True)

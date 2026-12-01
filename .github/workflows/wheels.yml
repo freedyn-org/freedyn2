@@ -198,7 +198,7 @@ jobs:
           if ($p.ExitCode -ne 0) { Get-Content $log -Tail 50; Write-Error "setup exit code $($p.ExitCode)" }
           $bin = Join-Path $dir 'bin'
           foreach ($f in 'bin\freedyn2.exe', 'bin\freedyn2-gui.exe', 'bin\freedyn2-prompt.cmd', 'python\python.exe',
-                         'python\Lib\site-packages\ziglang', 'examples\driven_rotor.yaml', 'licenses\python-packages.txt',
+                         'python\Lib\site-packages\ziglang', 'examples\driven_rotor.fd2', 'licenses\python-packages.txt',
                          'THIRD-PARTY-NOTICES.txt', 'unins000.exe') {
             if (-not (Test-Path (Join-Path $dir $f))) { Write-Error "not installed: $f" }
           }
@@ -216,7 +216,7 @@ jobs:
           & $fd config compiler zig; Check 'freedyn2 config compiler zig'
           & $fd doctor; Check 'freedyn2 doctor'
           & $fd run (Join-Path $dir 'examples\compare\pendulum.fds') -o pendulum.csv; Check 'freedyn2 run pendulum.fds'
-          & $fd run (Join-Path $dir 'examples\driven_rotor.yaml') -o driven_rotor.csv; Check 'freedyn2 run driven_rotor.yaml (Zig)'
+          & $fd run (Join-Path $dir 'examples\driven_rotor.fd2') -o driven_rotor.csv; Check 'freedyn2 run driven_rotor.fd2 (Zig)'
           foreach ($csv in 'pendulum.csv', 'driven_rotor.csv') { if (-not (Test-Path $csv)) { Write-Error "no $csv" } }
           & $fd setup-mcp --client claude-desktop --dry-run; Check 'freedyn2 setup-mcp --dry-run'
           # the launcher in python\Scripts works as well (relocated like bin)

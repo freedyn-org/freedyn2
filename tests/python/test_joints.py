@@ -109,13 +109,13 @@ def test_yaml_joint_validation_and_frame():
 
 @pytest.mark.parametrize("name", ["pendulum", "double_pendulum"])
 def test_yaml_and_fds_models_agree(name):
-    """examples/<name>.yaml and examples/compare/<name>.fds describe the same system: same
+    """examples/<name>.fd2 and examples/compare/<name>.fds describe the same system: same
     bodies, gravity and primitive constraints (kinds, bodies, parameters)."""
     from conftest import ROOT
     from fdgen.fds import load_fds
     from fdgen.model import load_yaml
 
-    y = validate(load_yaml(ROOT / "examples" / f"{name}.yaml"))
+    y = validate(load_yaml(ROOT / "examples" / f"{name}.fd2"))
     f = load_fds(ROOT / "examples" / "compare" / f"{name}.fds", profile="v2")
     assert y["gravity"] == f["gravity"]
     for (_, by), (_, bf) in zip(y["bodies"].items(), f["bodies"].items()):

@@ -34,13 +34,13 @@ jobs:
         run: ctest --test-dir build --output-on-failure -V
       - name: Python tests (with the runtime built)
         run: python -m pytest -v
-      - name: freedyn2 run (.fds and .yaml, model plugin)
+      - name: freedyn2 run (.fds and .fd2, model plugin)
         env:
           PYTHONPATH: generator
         run: |
           python -m fdgen.cli run examples/compare/pendulum.fds -o pendulum.csv
           python -m fdgen.cli run examples/compare/spline_spring.fds -o spline_spring.csv
-          python -m fdgen.cli run examples/driven_rotor.yaml -o driven_rotor.csv -- --linear-solver klu
+          python -m fdgen.cli run examples/driven_rotor.fd2 -o driven_rotor.csv -- --linear-solver klu
 
   # AddressSanitizer and UndefinedBehaviorSanitizer (FD_SANITIZE): the C++ tests, and the Python
   # tests with this runtime (they run freedyn2_run and freedyn2_modal on many models: contacts,
@@ -127,10 +127,10 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Python tests
         run: python -m pytest -v
-      - name: freedyn2 run (.fds and .yaml, model plugin)
+      - name: freedyn2 run (.fds and .fd2, model plugin)
         run: |
           python -m fdgen.cli run examples/compare/pendulum.fds -o pendulum.csv
-          python -m fdgen.cli run examples/driven_rotor.yaml -o driven_rotor.csv -- --linear-solver klu
+          python -m fdgen.cli run examples/driven_rotor.fd2 -o driven_rotor.csv -- --linear-solver klu
 
   # freedyn2 against the legacy kernel (freedyn-org/me, private). Needs a repository
   # secret FREEDYN_ME_TOKEN with read access to freedyn-org/me; skipped without it.

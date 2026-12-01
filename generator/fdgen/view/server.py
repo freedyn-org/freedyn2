@@ -1,8 +1,8 @@
 """freedyn2 view: serve the viewer, rebuild and re-simulate when the model file changes.
 
-  freedyn2 view model.yaml                  simulate, show; again after every save of the model
-  freedyn2 view model.yaml result.csv       show these results (reloaded when the file changes)
-  freedyn2 view model.yaml --no-run         the model at t = 0
+  freedyn2 view model.fd2                  simulate, show; again after every save of the model
+  freedyn2 view model.fd2 result.csv       show these results (reloaded when the file changes)
+  freedyn2 view model.fd2 --no-run         the model at t = 0
   freedyn2 view ... --export page.html      one self-contained HTML file instead of a server
 
 The server listens on localhost only and answers requests for 127.0.0.1 or localhost only
@@ -59,6 +59,7 @@ from pathlib import Path
 import numpy as np
 
 from ..checks import check_model, check_references, check_results
+from ..files import is_model_file
 from . import notes, source, store
 from .scene import attach_sources, read_results, scene
 
@@ -154,8 +155,8 @@ class View:
 
         if not self.overrides:
             return cli.load(self.model_path, self.profile)
-        if self.model_path.suffix.lower() not in (".yaml", ".yml"):
-            raise ValueError("tuning values needs a YAML model file")
+        if not is_model_file(self.model_path):
+            raise ValueError("tuning values needs a .fd2 model file")
         return validate(apply_overrides(load_yaml(self.model_path), self.overrides), self.model_path.parent)
 
     def set_overrides(self, overrides, wait=True):
@@ -193,8 +194,8 @@ class View:
             csv_path = self.csv
         if csv_path is None:
             raise ValueError("eigenmodes need results")
-        if self.model_path.suffix.lower() not in (".yaml", ".yml"):
-            raise ValueError("tuning values needs a YAML model file")
+        if not is_model_file(self.model_path):
+            raise ValueError("tuning values needs a .fd2 model file")
         work = self.workdir / "preview"
         work.mkdir(exist_ok=True)
         with self._symbolic:
@@ -441,7 +442,7 @@ class View:
         references to the old name left: offered to the person (state renames, POST api/rename)."""
         from ..rename import renamed
 
-        if self.model_path.suffix.lower() not in (".yaml", ".yml"):
+        if not is_model_file(self.model_path):
             return
         try:
             text = source.read(self.model_path)["text"]
@@ -458,7 +459,7 @@ class View:
         error (status "empty")."""
         import yaml
 
-        if self.model_path.suffix.lower() not in (".yaml", ".yml") or self.overrides:
+        if not is_model_file(self.model_path) or self.overrides:
             return False
         try:
             return yaml.safe_load(self.model_path.read_text(encoding="utf-8")) is None
@@ -505,7 +506,7 @@ class View:
             if results is not None:
                 s["checks"]["findings"] += check_results(model, results)["findings"]
                 s["checks"]["references"] = check_references(model, results)
-            if self.model_path.suffix.lower() in (".yaml", ".yml"):
+            if is_model_file(self.model_path):
                 attach_sources(s, self.model_path)
             meshes = []
             for b in s["bodies"] + [{"shapes": s["ground_shapes"]}]:

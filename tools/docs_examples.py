@@ -15,17 +15,17 @@ sys.path.insert(0, str(ROOT / "generator"))
 
 # name: (model file, runtime options)
 EXAMPLES = {
-    "double_pendulum": ("examples/double_pendulum.yaml", ["--end-time", "8"]),
-    "quarter_car": ("examples/quarter_car.yaml", []),
-    "double_wishbone": ("examples/double_wishbone.yaml", []),
-    "car_on_crg": ("examples/car_on_crg.yaml", ["--output-step", "0.02"]),  # 0.04 aliases the 12.5 Hz washboard
-    "dzhanibekov": ("examples/dzhanibekov.yaml", []),
-    "spring_pendulum": ("examples/spring_pendulum.yaml", []),
-    "driven_rotor": ("examples/driven_rotor.yaml", []),
-    "parallelogram": ("examples/parallelogram.yaml", []),
-    "bouncing_ball": ("examples/bouncing_ball.yaml", []),
-    "flex_pendulum": ("examples/flex_pendulum.yaml", ["--output-step", "0.01"]),
-    "flex_bar": ("examples/flex_bar.yaml", ["--output-step", "0.01"]),  # meshes its STL: netgen
+    "double_pendulum": ("examples/double_pendulum.fd2", ["--end-time", "8"]),
+    "quarter_car": ("examples/quarter_car.fd2", []),
+    "double_wishbone": ("examples/double_wishbone.fd2", []),
+    "car_on_crg": ("examples/car_on_crg.fd2", ["--output-step", "0.02"]),  # 0.04 aliases the 12.5 Hz washboard
+    "dzhanibekov": ("examples/dzhanibekov.fd2", []),
+    "spring_pendulum": ("examples/spring_pendulum.fd2", []),
+    "driven_rotor": ("examples/driven_rotor.fd2", []),
+    "parallelogram": ("examples/parallelogram.fd2", []),
+    "bouncing_ball": ("examples/bouncing_ball.fd2", []),
+    "flex_pendulum": ("examples/flex_pendulum.fd2", ["--output-step", "0.01"]),
+    "flex_bar": ("examples/flex_bar.fd2", ["--output-step", "0.01"]),  # meshes its STL: netgen
 }
 
 

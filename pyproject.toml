@@ -53,8 +53,8 @@ skip = "*-musllinux_* *-win32 *_i686"
 test-requires = ["pytest"]
 test-command = [
   "freedyn2 run {project}/examples/compare/pendulum.fds -o pendulum.csv -- --linear-solver klu",
-  "freedyn2 run {project}/examples/driven_rotor.yaml -o driven_rotor.csv",
-  "freedyn2 check {project}/examples/double_pendulum.yaml --run",
+  "freedyn2 run {project}/examples/driven_rotor.fd2 -o driven_rotor.csv",
+  "freedyn2 check {project}/examples/double_pendulum.fd2 --run",
 ]
 
 [tool.cibuildwheel.linux]

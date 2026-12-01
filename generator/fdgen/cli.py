@@ -1,8 +1,8 @@
-"""freedyn2: read a model (.yaml or legacy .fds), build it and simulate it in one call.
+"""freedyn2: read a model (.fd2 or legacy .fds), build it and simulate it in one call.
 
   freedyn2 run model.fds [-o result.csv] [--profile v2|legacy] [--workdir DIR] [-- runtime options]
-  freedyn2 view model.yaml [result.csv] [--no-run] [--export page.html] [-- runtime options]
-  freedyn2 check model.yaml [result.csv | --run] [-- runtime options]
+  freedyn2 view model.fd2 [result.csv] [--no-run] [--export page.html] [-- runtime options]
+  freedyn2 check model.fd2 [result.csv | --run] [-- runtime options]
   freedyn2 mcp                                           (MCP server for assistants, fdgen.mcp_server)
   freedyn2 examples [name [-o dir]]                     (list the examples, copy one)
   freedyn2 gui [model ...] [--browser]                  (the app: start page and viewers, fdgen.app)
@@ -10,13 +10,13 @@
   freedyn2 compare model.fds ... --legacy <FreeDyn>     (legacy/benchmark.py, see there)
   freedyn2 setup-mcp [--client claude-desktop|claude-code|all] [--remove] [--dry-run]  (fdgen.mcp_setup)
   freedyn2 config [key [value]] | freedyn2 doctor     (fdgen.doctor)
-  freedyn2 convert model.fds [-o model.yaml] [--profile v2|legacy] [--force]   (fdgen.convert)
-  freedyn2 flex-export model.yaml body [-o body.bdf]   (fdgen.fem.surface: the FE model of a meshed body)
-  freedyn2 modal-stress model.yaml body [result.csv] [-o dir]   (fdgen.flex.modal_stress: modal stresses for fatigue)
+  freedyn2 convert model.fds [-o model.fd2] [--profile v2|legacy] [--force]   (fdgen.convert)
+  freedyn2 flex-export model.fd2 body [-o body.bdf]   (fdgen.fem.surface: the FE model of a meshed body)
+  freedyn2 modal-stress model.fd2 body [result.csv] [-o dir]   (fdgen.flex.modal_stress: modal stresses for fatigue)
   freedyn2 flex-info file.fdflex|file.mtx [--mtx out.mtx] [--fdflex out.fdflex]   (modal data: show, convert)
-  freedyn2 rename model.yaml old new [--section bodies|joints|...]   (fdgen.rename)
-  freedyn2 fmu model.yaml [-o model.fmu] [--fmi 2|3]   (fdgen.fmu: an FMU for co-simulation)
-  freedyn2 import-onshape <assembly URL> [-o model.yaml] [--no-meshes] [--force | --update]  (fdgen.onshape)
+  freedyn2 rename model.fd2 old new [--section bodies|joints|...]   (fdgen.rename)
+  freedyn2 fmu model.fd2 [-o model.fmu] [--fmi 2|3]   (fdgen.fmu: an FMU for co-simulation)
+  freedyn2 import-onshape <assembly URL> [-o model.fd2] [--no-meshes] [--force | --update]  (fdgen.onshape)
 
 `run` imports the model, writes the runtime model file (.fdm) and, for models with expression
 forces or drivers, compiles the model plugin; then it runs the runtime `freedyn2_run`. Building
@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 from . import resources
+from .files import model_files
 
 ROOT = resources.REPOSITORY
 
@@ -65,7 +66,7 @@ def find_runtime(path=None):
 
 
 def load(path, profile="v2"):
-    """Validated internal model of a .yaml or legacy .fds file."""
+    """Validated internal model of a .fd2 or legacy .fds file."""
     from .fds import load_fds
     from .model import load_yaml, validate
 
@@ -145,9 +146,9 @@ def check(args):
 
 
 def _examples():
-    """name -> path of the YAML examples that come with FreeDyn (in the package or the repository)."""
+    """name -> path of the example models (.fd2) that come with FreeDyn (in the package or the repository)."""
     base = resources.path("examples")
-    return {p.relative_to(base).with_suffix("").as_posix(): p for p in sorted(base.rglob("*.yaml"))}
+    return {p.relative_to(base).with_suffix("").as_posix(): p for p in model_files(base)}
 
 
 def examples(args):
@@ -289,7 +290,7 @@ def main(argv=None):
 
     ap.add_argument("--version", action="version", version=f"freedyn2 {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
-    r = sub.add_parser("run", help="import, build and simulate a model (.yaml or .fds)")
+    r = sub.add_parser("run", help="import, build and simulate a model (.fd2 or .fds)")
     r.add_argument("model")
     r.add_argument("-o", "--output", help="result CSV (default <model>.csv)")
     r.add_argument("--profile", choices=("v2", "legacy"), default="v2",
@@ -355,7 +356,7 @@ def main(argv=None):
     fi.add_argument("--fdflex", metavar="OUT", help="write the modal data as a .fdflex file")
     cv = sub.add_parser("convert", help="write a legacy .fds model as a YAML model file")
     cv.add_argument("model", help="the .fds file")
-    cv.add_argument("-o", "--output", help="YAML file or directory (default: <model>.yaml next to the .fds)")
+    cv.add_argument("-o", "--output", help="YAML file or directory (default: <model>.fd2 next to the .fds)")
     cv.add_argument("--profile", choices=("v2", "legacy"), default="v2",
                     help="solver settings and bodies of freedyn2 run --profile (default v2)")
     cv.add_argument("--force", action="store_true", help="overwrite an existing YAML file")
@@ -373,7 +374,7 @@ def main(argv=None):
     io = sub.add_parser("import-onshape", help="write an Onshape assembly as a YAML model file (API keys: "
                         "ONSHAPE_ACCESS_KEY, ONSHAPE_SECRET_KEY)")
     io.add_argument("url", help="the assembly's address in the browser (https://cad.onshape.com/documents/...)")
-    io.add_argument("-o", "--output", help="YAML file or directory (default: <assembly name>.yaml here)")
+    io.add_argument("-o", "--output", help="YAML file or directory (default: <assembly name>.fd2 here)")
     io.add_argument("--no-meshes", action="store_true", help="no STL files of the parts for the viewer")
     io.add_argument("--force", action="store_true", help="overwrite an existing YAML file")
     io.add_argument("--update", action="store_true", help="import again into a file imported before: matched by the "

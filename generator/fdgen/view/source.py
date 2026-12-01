@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-EDITABLE = (".yaml", ".yml")
+from ..files import EDITABLE_SUFFIXES as EDITABLE
 MAX_DIAGNOSTICS = 50
 # "joint arm: ..." -> the section of the element a message of fdgen.model names
 _KINDS = {"body": "bodies", "joint": "joints", "force": "forces", "sensor": "sensors", "measure": "measures",

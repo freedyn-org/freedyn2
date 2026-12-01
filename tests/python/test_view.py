@@ -186,7 +186,7 @@ def test_server_api_and_reload(tmp_path):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     fdm, _, _ = cli.build(model, tmp_path, "v2")
     cli.simulate(runtime, fdm, tmp_path / "p.csv")
@@ -233,7 +233,7 @@ def test_server_api_and_reload(tmp_path):
 def test_an_empty_model_file_is_a_new_model(tmp_path):
     """An empty model file (or blanks and comments only) is a new model, not a schema error: status
     empty (the page opens the editor with a model to start from); once saved it is built."""
-    model = tmp_path / "new.yaml"
+    model = tmp_path / "new.fd2"
     for text in ("", "\n  \n", "# a model, later\n"):
         model.write_text(text)
         view = server.View(model, run=False)
@@ -249,7 +249,7 @@ def test_an_empty_model_file_is_a_new_model(tmp_path):
 
 
 def test_export_is_one_file(tmp_path):
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     (tmp_path / "p.csv").write_text("t,rod.R_x\n0,0.5\n0.1,0.4\n")
     page = server.export(server.View(model, tmp_path / "p.csv"), tmp_path / "p.html")
@@ -292,7 +292,7 @@ def test_tunable_numbers_and_parameters(tmp_path):
     m = pendulum()
     m["parameters"] = {"k": 5.0, "unused": 1.0}
     m["forces"] = {"f": {"type": "expression_force", "body1": "rod", "force": "k * sin(t)", "direction": [0, 0, 1]}}
-    path = tmp_path / "p.yaml"
+    path = tmp_path / "p.fd2"
     path.write_text(yaml.safe_dump(m))
     s = scene(validate(m, tmp_path))
     attach_sources(s, path)
@@ -336,7 +336,7 @@ def test_tuned_values_are_simulated(tmp_path):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model, stiffness=10.0)
     text = model.read_text()
     view = server.View(model, runtime=runtime)
@@ -377,7 +377,7 @@ def test_tuned_values_are_simulated(tmp_path):
 def test_runs_kept_and_named(tmp_path):
     """Of the runs, the oldest of more than MAX_RUNS go, but not the reference and not those
     marked to keep; a run has a name (label), blanks folded."""
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model, stiffness=10.0)
     view = server.View(model, run=False)
 
@@ -410,7 +410,7 @@ def test_kept_runs_and_layout_after_a_restart(tmp_path):
     reference and the version of the model file; the plot layout is <model>.view.json."""
     from fdgen.view import store
 
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model, stiffness=10.0)
     view = server.View(model, run=False)
     values = [0.1, 1 / 3, -2.718281828459045e-17]
@@ -451,7 +451,7 @@ def test_kept_runs_and_layout_after_a_restart(tmp_path):
 def test_notes_from_the_viewer(tmp_path):
     from fdgen.view import notes
 
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     view = server.View(model, run=False)
     view.rebuild()
@@ -490,7 +490,7 @@ def test_eigenmodes_of_a_hanging_pendulum(tmp_path):
     model = {"model": "hanging", "gravity": [0, 0, -9.81], "solver": SOLVER,
              "bodies": {"bob": {"mass": m, "inertia": [I, I, 0.01], "position": [0, 0, -l]}},
              "joints": {"pin": {"type": "revolute", "body1": "bob", "location": [0, 0, 0], "orientation": [C, -C, 0, 0]}}}
-    path = tmp_path / "hanging.yaml"
+    path = tmp_path / "hanging.fd2"
     path.write_text(yaml.safe_dump(model))
     view = server.View(path, runtime=runtime)
     view.rebuild()
@@ -517,7 +517,7 @@ def test_a_new_request_stops_the_running_simulation(tmp_path):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     view = server.View(model, runtime=runtime, options=["--end-time", "200", "--step", "1e-4"])  # a long run
     view.set_overrides({"bodies.rod.mass": 2.0}, wait=False)
@@ -552,7 +552,7 @@ def test_eigenvalue_preview_and_root_locus(tmp_path):
     model = {"model": "hanging", "gravity": [0, 0, -9.81], "solver": SOLVER, "parameters": {"m": 1.0},
              "bodies": {"bob": {"mass": "=m", "inertia": [I, I, 0.01], "position": [0, 0, -l]}},
              "joints": {"pin": {"type": "revolute", "body1": "bob", "location": [0, 0, 0], "orientation": [C, -C, 0, 0]}}}
-    path = tmp_path / "hanging.yaml"
+    path = tmp_path / "hanging.fd2"
     path.write_text(yaml.safe_dump(model))
     view = server.View(path, runtime=runtime)
     view.rebuild()
@@ -576,7 +576,7 @@ def test_sweep_in_the_viewer(tmp_path):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model, stiffness=10.0)
     view = server.View(model, runtime=runtime)
     view.rebuild()
@@ -609,7 +609,7 @@ def test_brand_files_of_the_viewer_are_the_brand():
 
 
 def test_state_names_the_agent(tmp_path):
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     view = server.View(model, run=False)
     assert view.state()["agent"] is None  # freedyn2 view: no MCP client
@@ -622,7 +622,7 @@ def test_lint_puts_errors_at_their_lines():
     the key or the element they concern; a valid model has none."""
     from fdgen.view.source import lint
 
-    text = (Path(__file__).parents[2] / "examples" / "pendulum.yaml").read_text()
+    text = (Path(__file__).parents[2] / "examples" / "pendulum.fd2").read_text()
     lines = text.splitlines()
     line_of = lambda s: next(i + 1 for i, l in enumerate(lines) if s in l)
     assert lint(text) == []
@@ -643,14 +643,14 @@ def test_lint_puts_errors_at_their_lines():
 def test_editor_reads_saves_and_refuses_stale_writes(tmp_path):
     """GET/POST api/source: the model file for the editor; a save is refused (409, with the file
     as it is) when the file changed since it was read; api/lint checks a text not yet saved."""
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     view = server.View(model, run=False)
     view.rebuild()
     httpd, base = serve_view(view)
     try:
         src = json.loads(get(base + "api/source"))
-        assert src["text"] == model.read_text() and src["editable"] and src["name"] == "p.yaml"
+        assert src["text"] == model.read_text() and src["editable"] and src["name"] == "p.fd2"
         assert view.state()["source"] == src["stamp"]
         assert "bodies" in json.loads(get(base + "api/schema"))["properties"]
         text = src["text"].replace("mass: 1.0", "mass: 2.0")
@@ -673,7 +673,7 @@ def test_editor_reads_saves_and_refuses_stale_writes(tmp_path):
 def test_editor_keeps_crlf_line_ends(tmp_path):
     from fdgen.view import source
 
-    model = tmp_path / "m.yaml"
+    model = tmp_path / "m.fd2"
     model.write_bytes(b"model: m\r\nbodies: {}\r\n")
     src = source.read(model)
     assert src["text"] == "model: m\nbodies: {}\n"
@@ -688,8 +688,8 @@ def test_rename_in_the_editor_and_by_hand(tmp_path):
     (by its id) and the viewer offers to update the references left, in the file."""
     from fdgen.rename import apply_changes
 
-    model = tmp_path / "p.yaml"
-    model.write_text((ROOT / "examples" / "pendulum.yaml").read_text().replace(
+    model = tmp_path / "p.fd2"
+    model.write_text((ROOT / "examples" / "pendulum.fd2").read_text().replace(
         "  rod:\n", "  rod:\n    id: onshape:body:M1\n"))
     view = server.View(model, run=False)
     view.rebuild()
@@ -727,7 +727,7 @@ def test_rename_in_the_editor_and_by_hand(tmp_path):
 def test_only_its_own_host(tmp_path):
     """Requests for another host name (DNS rebinding: a page whose name resolves to 127.0.0.1)
     are refused, also when its Origin matches its Host; the server's own names are served."""
-    model = tmp_path / "p.yaml"
+    model = tmp_path / "p.fd2"
     write_pendulum(model)
     view = server.View(model, run=False)
     view.rebuild()

@@ -11,7 +11,7 @@ from fdgen.errors import ModelError
 from fdgen.model import validate
 from fdgen.rename import SECTIONS, rename, rename_text
 
-EXAMPLES = sorted(p for p in (ROOT / "examples").glob("*.yaml"))
+EXAMPLES = sorted(p for p in (ROOT / "examples").glob("*.fd2"))
 # keys whose values are words of their own, not names (component: x, type: revolute, ...)
 NOT_NAMES = {"type", "component", "id", "file", "crg", "crg_friction", "element", "jacobian", "newmark", "form",
              "newton", "error_norm", "frame_kind", "model", "name", "direction"}
@@ -110,8 +110,8 @@ def test_errors():
 
 
 def test_file_crlf_and_invalid_result(tmp_path):
-    p = tmp_path / "m.yaml"
-    p.write_bytes((ROOT / "examples" / "pendulum.yaml").read_text().replace("\n", "\r\n").encode())
+    p = tmp_path / "m.fd2"
+    p.write_bytes((ROOT / "examples" / "pendulum.fd2").read_text().replace("\n", "\r\n").encode())
     assert rename(p, "rod", "arm") == (2, "bodies")
     assert b"body1: arm" in p.read_bytes() and b"\r\n" in p.read_bytes() and b"\n\n" not in p.read_bytes()
     assert cli.main(["rename", str(p), "hinge", "pivot"]) == 0

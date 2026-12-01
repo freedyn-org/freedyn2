@@ -24,7 +24,7 @@ method and a sparse LU (KLU). The equations and their Jacobians are exact (gener
   accuracy, only the size of the result file.
 
 Any of them can be overridden on the command line without editing the model:
-`freedyn2 run model.yaml -- --end-time 2 --step 1e-4`.
+`freedyn2 run model.fd2 -- --end-time 2 --step 1e-4`.
 
 ## Numerical damping: HHT or generalized-alpha
 
@@ -77,7 +77,7 @@ what that took:
   any multibody program). The run lists them (`redundant constraints,
   deactivated: pin_b.ax ...`). If one of them is violated while the others hold, the
   mechanism does not fit together (hinge axes of a loop not parallel) and the run stops with
-  that constraint named. Example: [`parallelogram.yaml`](../examples.md).
+  that constraint named. Example: [`parallelogram.fd2`](../examples.md).
 - **Singular positions**: a mechanism can have one more redundant constraint in a particular
   position, e.g. a parallelogram stretched out with all its links on one line. The runtime tells
   such a constraint from those of the structure (it is independent as soon as the mechanism
@@ -99,7 +99,7 @@ what that took:
   the positions move until gravity, springs and preloads balance, the bodies at rest
   (initial velocities are not used, drivers hold their values at t = 0), and the motion
   starts from there: a vehicle settled on its springs, a mechanism hanging in its stable
-  position. On the command line for one run: `freedyn2 run model.yaml -- --statics`. A body
+  position. On the command line for one run: `freedyn2 run model.fd2 -- --statics`. A body
   free to fall has no equilibrium and stops the run.
 
 ## Real-time mode

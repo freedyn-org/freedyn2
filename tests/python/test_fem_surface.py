@@ -59,7 +59,7 @@ def env(tmp_path, monkeypatch):
 
 def frequencies(m, work):
     from fdgen.linearize import analyze
-    path = work / f"{m['model']}.yaml"
+    path = work / f"{m['model']}.fd2"
     path.write_text(yaml.safe_dump(m))
     fdm, model, _ = cli.build(path, work, "v2")
     cli.simulate(cli.find_runtime(), fdm, work / f"{m['model']}.csv")
@@ -97,7 +97,7 @@ def test_rigid_to_flex(env):
 
 def test_material_name_and_errors(env):
     m = arm({"material": "unobtainium", "mesh_size": 0.005})
-    path = env / "m.yaml"
+    path = env / "m.fd2"
     path.write_text(yaml.safe_dump(m))
     with pytest.raises(ModelError, match="material|schema"):
         cli.build(path, env, "v2")
@@ -109,7 +109,7 @@ def test_viewer_scene(env):
     body without shapes; mesh shapes with their extent."""
     import base64
     from fdgen.view.scene import scene
-    path = env / "flex.yaml"
+    path = env / "flex.fd2"
     path.write_text(yaml.safe_dump(arm({"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 4},
                                        name="flex")))
     s = scene(cli.load(path))
@@ -129,8 +129,8 @@ def test_export_and_own_fe_model(env):
     from fdgen.fem.surface import export
     flex = {"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 6}
     m = arm(flex, name="meshed")
-    (env / "meshed.yaml").write_text(yaml.safe_dump(m))
-    bdf = export(env / "meshed.yaml", "arm")
+    (env / "meshed.fd2").write_text(yaml.safe_dump(m))
+    bdf = export(env / "meshed.fd2", "arm")
     text = bdf.read_text()
     assert "90000001: [0.0, 0.0, 0.0]  rbe2  (joint pivot)" in text and "(force spring)" in text
     f1, _ = frequencies(m, env)
@@ -143,7 +143,7 @@ def test_export_and_own_fe_model(env):
 def test_torque_needs_a_point(env):
     m = arm({"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 2}, name="tq")
     m["forces"]["drive"] = {"type": "torque", "body1": "arm", "vector": [0, 1.0, 0]}
-    path = env / "tq.yaml"
+    path = env / "tq.fd2"
     path.write_text(yaml.safe_dump(m))
     with pytest.raises(ModelError, match="give point"):
         cli.build(path, env, "v2")
@@ -159,7 +159,7 @@ def test_cms_result_kept_and_reused(env):
     from fdgen.flex.fdflex import read_meta
     from fdgen.view.scene import scene
     flex = {"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 4}
-    path = env / "a.yaml"
+    path = env / "a.fd2"
     path.write_text(yaml.safe_dump(arm(flex, name="a")))
     cli.build(path, env, "v2")
     mtx = env / "cms" / "arm.fdflex"
@@ -174,8 +174,8 @@ def test_cms_result_kept_and_reused(env):
     assert read_meta(mtx)["modes"] == 12  # made again
     # reuse in another model, with its own place for it
     m = arm({"modal": "cms/arm.fdflex"}, name="b")
-    (env / "b.yaml").write_text(yaml.safe_dump(m))
-    _, model, _ = cli.build(env / "b.yaml", env, "v2")
+    (env / "b.fd2").write_text(yaml.safe_dump(m))
+    _, model, _ = cli.build(env / "b.fd2", env, "v2")
     assert model["joints"][0]["node"] == 90000001
     assert scene(model)["bodies"][0]["flex"]["modes"]  # deformation in the viewer
     flex["cms"] = "parts/arm_cms.fdflex"
@@ -251,7 +251,7 @@ def test_bore_spider(env):
                             "flex": {"material": "steel", "mesh_size": 0.004, "modes": 4}}},
          "joints": {"pivot": {"type": "revolute", "body1": "arm", "location": [0, 0, 0]}},
          "solver": {"type": "HHT", "alpha": -0.05, "step": 1e-4, "end_time": 2e-4}}
-    path = env / "bore.yaml"
+    path = env / "bore.fd2"
     path.write_text(yaml.safe_dump(m))
     model = cli.load(path)
     d = read_fdflex(model["bodies"]["arm"]["flex"]["modal"])
@@ -277,7 +277,7 @@ def test_mcp_flex_tools(env):
     flex = {"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 4}
     m = arm(flex, name="mcp")
     m["solver"]["end_time"] = 0.02
-    path = env / "mcp.yaml"
+    path = env / "mcp.fd2"
     path.write_text(yaml.safe_dump(m))
     s = Session(env / "runs", cli.find_runtime())
     try:
@@ -311,7 +311,7 @@ def test_viewer_sets_a_spider(env):
     from fdgen.flex.fdflex import read_fdflex
     from fdgen.view.server import View
     flex = {"material": {"E": E, "nu": 0.3, "rho": RHO}, "mesh_size": 0.005, "modes": 2}
-    path = env / "edit.yaml"
+    path = env / "edit.fd2"
     path.write_text(yaml.safe_dump(arm(flex, name="edit")))
     n0 = len(read_fdflex(cli.load(path)["bodies"]["arm"]["flex"]["modal"]).spiders[0][2])
     v = View(path, run=False)

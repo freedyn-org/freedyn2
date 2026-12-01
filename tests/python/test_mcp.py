@@ -12,7 +12,7 @@ from fdgen import cli
 from fdgen.mcp_server import Session
 
 ROOT = Path(__file__).resolve().parents[2]
-PENDULUM = str(ROOT / "examples" / "double_pendulum.yaml")
+PENDULUM = str(ROOT / "examples" / "double_pendulum.fd2")
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_guide_and_schema():
 def test_validate():
     s = Session()
     assert s.validate(PENDULUM).startswith("valid\n2 bodies")
-    assert s.validate("missing.yaml").startswith("INVALID")
+    assert s.validate("missing.fd2").startswith("INVALID")
 
 
 def test_simulate_results_compare_check(session, tmp_path):
@@ -52,7 +52,7 @@ def test_simulate_results_compare_check(session, tmp_path):
     assert float(lines[4].split(",")[0]) == pytest.approx(0.5)
     with pytest.raises(ValueError, match="unknown channels"):
         session.results("r1", ["nope"])
-    heavier = tmp_path / "heavier.yaml"
+    heavier = tmp_path / "heavier.fd2"
     heavier.write_text(Path(PENDULUM).read_text().replace("mass: 1.0\n    inertia: [0.01, 0.0833333333333333, "
                                                           "0.0833333333333333]\n    position: [1.5",
                                                           "mass: 1.5\n    inertia: [0.01, 0.0833333333333333, "
@@ -81,7 +81,7 @@ def test_view_serves_the_model(session):
 def test_notes_and_modes(session, tmp_path):
     from fdgen.view import notes
 
-    model = tmp_path / "pendulum.yaml"
+    model = tmp_path / "pendulum.fd2"
     model.write_text(Path(PENDULUM).read_text())
     assert session.notes(str(model)).startswith("no notes")
     notes.add_note(model, "rod2 swings too far", {"time": 1.25, "selection": "rod2"}, b"\x89PNG\r\n\x1a\nx")
@@ -153,8 +153,8 @@ def test_stdio_protocol(tmp_path):
 def test_rename_tool(tmp_path):
     from fdgen.mcp_server import Session
 
-    p = tmp_path / "m.yaml"
-    p.write_text((ROOT / "examples" / "pendulum.yaml").read_text())
+    p = tmp_path / "m.fd2"
+    p.write_text((ROOT / "examples" / "pendulum.fd2").read_text())
     s = Session(tmp_path)
     assert s.rename(str(p), "rod", "arm").startswith("renamed bodies rod to arm: 2 places")
     assert s.rename(str(p), "nope", "x").startswith("NOT RENAMED: no element named nope")

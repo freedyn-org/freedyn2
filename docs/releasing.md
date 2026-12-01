@@ -202,7 +202,7 @@ Setup 6 installed: `python installer/windows/build.py all --wheel-dir wheelhouse
 
 `installer/windows/freedyn2.iss` (Inno Setup): per user by default
 (`%LOCALAPPDATA%\Programs\freedyn2`) or for all users (`C:\Program Files\freedyn2`), components
-core, C compiler, examples; tasks PATH, `.fds` association, "Open with freedyn2" for `.yaml`,
+core, C compiler, examples; tasks PATH, `.fd2` association (on), `.fds` association, "Open with freedyn2" for `.yaml`,
 Claude Desktop registration (`freedyn2 setup-mcp --client claude-desktop`, undone at uninstall),
 desktop icon. A new version installs over the old one. Uninstalling keeps the user data in
 `%APPDATA%\freedyn2` and `%LOCALAPPDATA%\freedyn2`. Silent:
@@ -213,5 +213,5 @@ freedyn2-setup.exe /VERYSILENT /ALLUSERS /COMPONENTS="core" /TASKS="path,assocfd
 "%LOCALAPPDATA%\Programs\freedyn2\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
-Task names: `path`, `assocfds`, `openyaml`, `claudedesktop`, `desktopicon`; components: `core`,
+Task names: `path`, `assocfd2`, `assocfds`, `openyaml`, `claudedesktop`, `desktopicon`; components: `core`,
 `compiler`, `examples`. `/TASKS` replaces the default selection, `/MERGETASKS` adds to it.

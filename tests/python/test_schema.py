@@ -5,12 +5,12 @@ import pytest
 from conftest import ROOT
 from fdgen.model import ModelError, load_yaml, validate, write_fdm
 
-EXAMPLES = sorted((ROOT / "examples").glob("*.yaml"))
+EXAMPLES = sorted((ROOT / "examples").glob("*.fd2"))
 
 
 @pytest.fixture
 def base():
-    return load_yaml(ROOT / "examples" / "free_body.yaml")
+    return load_yaml(ROOT / "examples" / "free_body.fd2")
 
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
@@ -97,7 +97,7 @@ def test_malformed_models_are_model_errors(base, tmp_path, mutate, message):
 
     m = copy.deepcopy(base)
     mutate(m)
-    path = tmp_path / "m.yaml"
+    path = tmp_path / "m.fd2"
     path.write_text(yaml.safe_dump(m))
     with pytest.raises(ModelError, match=message):
         cli.build(path, tmp_path)  # as freedyn2 run: validation and the elements

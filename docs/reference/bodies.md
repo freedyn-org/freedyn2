@@ -100,14 +100,14 @@ joints:
   Adams MTX file (and `--fdflex` the other way). The format: a ZIP archive of NumPy arrays,
   documented in `fdgen/flex/fdflex.py`.
 
-- **Your own FE model and spiders.** `freedyn2 flex-export model.yaml arm` writes the meshed
+- **Your own FE model and spiders.** `freedyn2 flex-export model.fd2 arm` writes the meshed
   body as Nastran bulk data (`arm.bdf`, in its body frame; its interfaces with their points and
   the joints and forces at them as comments). Change it in a pre-processor or by hand (spiders,
   mesh refinement, materials) and use it with `flex: {fem: arm.bdf}`. Any Nastran model works
   the same way: joints and forces without `node` attach to the interface node (an RBE master or
   reference node) at their point, within 1 % of the body size.
 
-- **Stresses for fatigue.** `freedyn2 modal-stress model.yaml arm [result.csv]` writes, for
+- **Stresses for fatigue.** `freedyn2 modal-stress model.fd2 arm [result.csv]` writes, for
   a body with an FE model (`fem` or `material`), `modal_stress/arm_modes.unv` (the solids of the FE
   model and the stress tensor of each elastic mode at their nodes, Universal file datasets
   2411, 2412, 2414, in the body frame and the units of the model) and `modal_stress/arm_eta.csv`

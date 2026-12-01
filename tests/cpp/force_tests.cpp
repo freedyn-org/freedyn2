@@ -12,7 +12,7 @@ using namespace fdtest;
 
 namespace {
 
-// 9. Forces. Channels by name; each model is a shipped example (examples/*.yaml).
+// 9. Forces. Channels by name; each model is a shipped example (examples/*.fd2).
 // Damped oscillator m z'' + d z' + k z = -m g, z(0) = z'(0) = 0, relative to the static offset.
 double oscillator_error(double h) {
   const Run r = run("oscillator", h);
@@ -187,7 +187,7 @@ void test_forces() {
   }
 }
 
-// Runtime inputs (examples/input_oscillator.yaml): changed between steps with set_input.
+// Runtime inputs (examples/input_oscillator.fd2): changed between steps with set_input.
 void test_inputs() {
   const char* T = "inputs";
   const fd::Model model = example("input_oscillator");

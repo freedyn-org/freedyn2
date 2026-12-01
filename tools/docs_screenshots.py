@@ -148,7 +148,7 @@ def shot_root_locus(page, ctx):
 
 
 def shot_pendulum(page, ctx):
-    url, close = viewer(ctx["examples"] / "pendulum.yaml", ctx["runtime"])
+    url, close = viewer(ctx["examples"] / "pendulum.fd2", ctx["runtime"])
     ctx["close"].append(close)
     page.goto(url)
     ready(page)
@@ -156,7 +156,7 @@ def shot_pendulum(page, ctx):
 
 
 def shot_car_crg(page, ctx):
-    url, close = viewer(ctx["examples"] / "car_on_crg.yaml", ctx["runtime"])
+    url, close = viewer(ctx["examples"] / "car_on_crg.fd2", ctx["runtime"])
     ctx["close"].append(close)
     page.goto(url)
     ready(page)
@@ -196,7 +196,7 @@ def main(names):
     ctx = {"runtime": runtime, "examples": examples, "close": []}
 
     def quarter():
-        url, close = viewer(examples / "quarter_car.yaml", runtime)
+        url, close = viewer(examples / "quarter_car.fd2", runtime)
         ctx["close"].append(close)
         return url
 

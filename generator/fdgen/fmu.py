@@ -1,6 +1,6 @@
 """freedyn2 fmu: a model as a Functional Mock-up Unit for co-simulation (FMI 2.0 or 3.0).
 
-  freedyn2 fmu model.yaml [-o model.fmu] [--fmi 2|3]
+  freedyn2 fmu model.fd2 [-o model.fmu] [--fmi 2|3]
 
 The FMU holds the generic FMU library of the runtime (freedyn2_fmu, the same for every model;
 binaries/<platform>/<model>.so|dll), the runtime model file as resources/model.fdm with its model

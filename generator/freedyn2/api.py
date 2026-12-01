@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from fdgen import resources
+from fdgen.files import model_files
 from fdgen.errors import FreeDynError, ModelError, RuntimeNotFoundError, SimulationError
 
 
@@ -40,7 +41,7 @@ def _options(end_time=None, step=None, output_step=None, inputs=None, options=()
 
 
 class Model:
-    """A model file (.yaml or legacy .fds), validated, with parameter values set (overrides).
+    """A model file (.fd2 or legacy .fds), validated, with parameter values set (overrides).
 
     name, path, profile, overrides; data: the validated internal model (dict); parameters,
     inputs, solver; bodies, joints, forces, sensors, measures, drivers, outputs: element names.
@@ -51,7 +52,7 @@ class Model:
         self.profile = profile
         self.overrides = dict(overrides or {})
         if self.overrides and self.is_fds:
-            raise ModelError(f"{self.path.name}: parameter values can be set in .yaml models only")
+            raise ModelError(f"{self.path.name}: parameter values can be set in .fd2 models only")
         self._data = None
 
     @property
@@ -84,7 +85,7 @@ class Model:
         if "." in key:
             return key
         if self.is_fds:
-            raise ModelError(f"{self.path.name}: parameter values can be set in .yaml models only")
+            raise ModelError(f"{self.path.name}: parameter values can be set in .fd2 models only")
         names = self.data["parameters"]
         if key not in names:
             raise ModelError(f"no parameter {key!r}; parameters: {', '.join(names) or 'none'} "
@@ -159,7 +160,7 @@ class Model:
 
 
 def load(path, profile="v2", params=None):
-    """The model of a .yaml or legacy .fds file, validated (ModelError if not). profile: for
+    """The model of a .fd2 or legacy .fds file, validated (ModelError if not). profile: for
     .fds models, freedyn2 methods (v2) or the legacy algorithm (legacy). params: values to
     set (Model.with_parameters)."""
     if isinstance(path, Model):
@@ -268,7 +269,7 @@ def _workdir(workdir):
 
 def run(model, end_time=None, step=None, output_step=None, params=None, inputs=None, options=(), workdir=None,
         profile="v2", runtime=None):
-    """Build and simulate a model (a Model or the path of a .yaml or .fds file); the Result.
+    """Build and simulate a model (a Model or the path of a .fd2 or .fds file); the Result.
 
     end_time, step, output_step override the model's solver section; params: values to set
     (Model.with_parameters); inputs: runtime inputs held constant ({name: value}); options:
@@ -344,7 +345,7 @@ def check(model, results=None, run=False, profile="v2", **run_kwargs):
 
 def sweep(model, parameter, values, jobs=None, end_time=None, step=None, output_step=None, params=None, inputs=None,
           options=(), workdir=None, runtime=None, strict=True):
-    """Simulate a .yaml model with one value (a parameter name or path, as Model.with_parameters)
+    """Simulate a .fd2 model with one value (a parameter name or path, as Model.with_parameters)
     set to each of values, in parallel (jobs processes, default: one per core; fdgen.sweep).
     params: further values for all runs. The Results in the order of values; a failed value
     raises SimulationError (strict) or gives None."""
@@ -352,7 +353,7 @@ def sweep(model, parameter, values, jobs=None, end_time=None, step=None, output_
 
     model = load(model, params=params)
     if model.is_fds:
-        raise ModelError(f"{model.path.name}: sweeps need a .yaml model")
+        raise ModelError(f"{model.path.name}: sweeps need a .fd2 model")
     path = model._path_of(parameter)
     values = [float(v) for v in values]
     exe = _runtime(runtime)
@@ -374,7 +375,7 @@ def sweep(model, parameter, values, jobs=None, end_time=None, step=None, output_
 
 def convert(path, output=None, profile="v2", force=False):
     """Write a legacy .fds model as a YAML model file, as `freedyn2 convert` (fdgen.convert):
-    output (default: next to the .fds, .yaml; a directory: <name>.yaml in it), profile: the
+    output (default: next to the .fds, .fd2; a directory: <name>.fd2 in it), profile: the
     solver settings and bodies of that profile, so the YAML runs as the .fds with it; force:
     overwrite. The path of the YAML file; ModelError if a part of the model cannot be written."""
     from fdgen.convert import convert as convert_fds
@@ -383,9 +384,9 @@ def convert(path, output=None, profile="v2", force=False):
 
 
 def examples():
-    """{name: path} of the YAML example models that come with FreeDyn (freedyn2 examples)."""
+    """{name: path} of the example models (.fd2) that come with FreeDyn (freedyn2 examples)."""
     base = resources.path("examples")
-    return {p.relative_to(base).with_suffix("").as_posix(): p for p in sorted(base.rglob("*.yaml"))}
+    return {p.relative_to(base).with_suffix("").as_posix(): p for p in model_files(base)}
 
 
 def example_path(name):

@@ -106,7 +106,7 @@ void test_spectral_radius() {
   }
 }
 
-// Pendulum (examples/pendulum.yaml) at t = 1 s: rod.R with step h.
+// Pendulum (examples/pendulum.fd2) at t = 1 s: rod.R with step h.
 Vec pendulum_at_1s(double h, double rho_inf, double alpha = -0.1) {
   fd::Model m = example("pendulum");
   m.solver.step = h;

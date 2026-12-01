@@ -28,12 +28,12 @@ Open the assembly in the browser and copy its address:
 
 ```sh
 freedyn2 import-onshape "https://cad.onshape.com/documents/<document>/w/<workspace>/e/<element>"
-freedyn2 import-onshape "<address>" -o models/crank.yaml --force
+freedyn2 import-onshape "<address>" -o models/crank.fd2 --force
 ```
 
 | option | |
 |---|---|
-| `-o FILE` | the YAML file, or a directory for `<assembly name>.yaml` in it (default: the current directory) |
+| `-o FILE` | the YAML file, or a directory for `<assembly name>.fd2` in it (default: the current directory) |
 | `--no-meshes` | no STL files of the parts (the viewer then draws the inertia boxes) |
 | `--update` | import again into a file imported before, keeping your changes ([below](#importing-again)) |
 | `--force` | overwrite an existing file (without it, `import-onshape` stops) |
@@ -44,7 +44,7 @@ it is. Enterprise addresses (`https://<company>.onshape.com/...`) work the same 
 
 It writes three things next to each other:
 
-- `crank.yaml`, the model. Comments name the Onshape parts of every body and list what was not
+- `crank.fd2`, the model. Comments name the Onshape parts of every body and list what was not
   imported.
 - `crank_meshes/`, an STL file per part (in meters), placed at the part in the assembly.
 - `crank.onshape.json`, the Onshape reference of every part (document, microversion, element,
@@ -56,7 +56,7 @@ The CAD model changes: a longer arm, another material, a new part. Import it aga
 model file you have worked on since:
 
 ```sh
-freedyn2 import-onshape "<address>" -o models/crank.yaml --update
+freedyn2 import-onshape "<address>" -o models/crank.fd2 --update
 ```
 
 The elements of the file and of the assembly are matched by their [ids](reference/model-file.md#ids),
