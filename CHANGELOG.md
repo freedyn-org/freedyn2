@@ -30,6 +30,11 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Time-optimal control: `optimal_control(..., end=(channel, value), time_weight=1)` ends the cost where
+  a channel first crosses a value (a finish line; interpolated between the steps, its change with the
+  controls in the gradient) and weighs that time; `("penalty", channel, weight, lower, upper[,
+  linear])` cost terms for state constraints. `freedyn2_adjoint`: cost lines `end`, `time`,
+  `penalty`; the gradient file gives `end_time`.
 - Optimal control: `freedyn2.optimal_control(model, controls, targets)` finds runtime inputs over
   time (linear between the points of a time grid, with bounds) that minimize a cost of output
   channels, with effort and smoothness terms, by the discrete adjoint gradient (fdgen.control; docs:

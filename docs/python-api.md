@@ -201,8 +201,34 @@ accelerations (the paper's first version) gives the same controls.
   regularize, per control a weight (`{name: w}`) or one for all.
 - The optimizer is that of `identify`.
 
-Not yet: a free end time (time-optimal control, Eichmair et al.: the end at an event such as a
-finish line) and parameters optimized together with the controls.
+### Time-optimal control
+
+With `end=(channel, value)` the cost ends where the channel first crosses the value (a finish
+line, a target position) instead of at the end of the run, and `time_weight` puts that time into the
+cost (Eichmair, Lauss, Oberpeilsteiner, Nachbagauer, Steiner: time-optimal control of a racing
+vehicle by the adjoint gradient). The time of the crossing is interpolated linearly between the two
+steps around it, so it changes smoothly with the controls, and the gradient includes how it moves.
+State constraints are penalties, `("penalty", channel, weight, lower, upper[, linear])` in `cost`:
+nothing inside `[lower, upper]`, `0.5 d^2` at a distance `d` outside, linear from `d = linear`
+(the track of a race car, a speed limit); bounds of the controls are bounds.
+
+A sled of 1 kg on a rail with `|F| <= 1 N`, to `x = 1 m`, arriving (nearly) at rest:
+
+```python
+r = freedyn2.optimal_control(
+    "sled.fd2", {"F": {"lower": -1, "upper": 1, "start": 0.5}},
+    cost=[("final", "sled.Rdot_x", 10.0, 0.0)],      # 0.5 * 10 * v^2 at the end
+    end=("sled.R_x", 1.0), time_weight=1.0,           # J = t_end + ...
+    points=31)
+r.end_time       # 1.916 s (the exact optimum of this cost: 1.913 s)
+r.controls["F"]  # +1 to 1 s, then -1: bang-bang
+```
+
+The run must reach the end: the model's end time (or `end_time=`) is the latest end, and the grid
+should cover it; a start that does not reach it is an error, a step of the optimizer that does not
+is shortened. Bang-bang solutions take many iterations with a gradient method: here 62 (6 s); with
+the velocity at the end weighted ten times more and 61 points about 1500 (150 s), as the race car of
+the paper took 634 and 1300.
 
 ## What it is not
 

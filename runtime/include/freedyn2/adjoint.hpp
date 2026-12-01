@@ -65,20 +65,43 @@ class Trajectory {
   friend class Adjoint;
 };
 
-// A term of the cost: 0.5 weight (y - ref)^2 of an output channel, integrated over time
-// (trapezoidal rule on the accepted states) or at the final state only. ref: linear in time
-// between the points (t, value), held outside; no points: the constant target.
+// A term of the cost, of one output channel y:
+//   integral  0.5 weight integral (y - ref)^2 dt  (trapezoidal rule on the accepted states)
+//   final     0.5 weight (y - ref)^2 at the end
+//   penalty   weight integral P(y) dt, P = 0 inside [lower, upper], 0.5 d^2 at a distance d
+//             outside up to `linear`, then linear with the slope there (once continuously
+//             differentiable: Eichmair et al., time-optimal control, Eq. 32)
+// ref: linear in time between the points (t, value), held outside; no points: the constant target.
 struct CostTerm {
+  enum Kind { integral, final, penalty };
+  Kind kind = integral;
   int channel = -1;  // System::output_names index
   double weight = 1.0;
-  bool final = false;
   std::vector<double> t, value;
   double target = 0.0;
+  double lower = 0.0, upper = 0.0, linear = 0.0;  // penalty; linear <= 0: quadratic only
   double reference(double time) const;
+  // The term's integrand (integral, penalty) or value (final) at y, and its derivative dphi/dy.
+  double phi(double y, double time, double& dphi) const;
+};
+
+// The cost: its terms, the time (time_weight t_end) and the end: without end_channel the end
+// time of the run; with it the first time the channel crosses end_value (interpolated linearly
+// between the two accepted states around the crossing), a free end time (time-optimal control,
+// Eichmair, Lauss, Oberpeilsteiner, Nachbagauer, Steiner: the end at the finish line). Integral
+// terms run to that time, final terms are taken there; the gradient includes the change of the
+// end time with the states.
+struct Cost {
+  std::vector<CostTerm> terms;
+  int end_channel = -1;
+  double end_value = 0.0;
+  double time_weight = 0.0;
 };
 
 struct Gradient {
   double cost = 0.0;
+  double end_time = 0.0;                    // t_end of the cost
+  int end_state = 0;                        // the first recorded state at or past it
   std::vector<double> t;                    // times of the recorded states
   std::vector<std::vector<double>> p;       // dJ/dp per element (Model::elements order)
   std::vector<std::vector<char>> p_free;    // per slot: a parameter (0: set by the runtime)
@@ -93,7 +116,8 @@ class Adjoint {
   // h: their Jacobians are not those of the residual).
   Adjoint(System& sys, const HhtIntegrator& hht, const Model& model, const std::string& linear_solver);
   // The cost of the recorded run and its gradient. Leaves the System at the initial state.
-  Gradient gradient(const Trajectory& traj, const std::vector<CostTerm>& cost);
+  // Throws if the end channel does not cross end_value in the run.
+  Gradient gradient(const Trajectory& traj, const Cost& cost);
 
  private:
   struct Elem {

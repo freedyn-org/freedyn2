@@ -491,6 +491,15 @@ consistent initial state; a joint parameter that moves the assembly is not), the
 equilibrium (refused), switches of redundant constraints, element state (continuous angles),
 spline segments. Refused: the Negrut form, legacy modified Newmark, `jacobian no_qvv`, `newton fixed`.
 
+**Free end time** (`fd::Cost::end_channel`, time-optimal control). The cost ends where a channel
+first crosses a value: between the recorded states e-1 and e at `t_end = t_e-1 + theta h`, `theta =
+g_e-1 / (g_e-1 - g_e)` with `g = y - value`. Integral terms run to `t_end` (the part theta of the last
+interval with the integrand linear in it), final terms are interpolated there, `time_weight t_end`
+adds the time. `dJ/dtheta = h (time weight + integrand at t_end) + sum of the final terms' (dS/dy)
+(y_e - y_e-1)` goes to the channel at the two states through `d theta / d g`: the discrete form of
+the transversality condition of the continuous adjoint (Eichmair et al., Eq. 14, 16). The sweep starts
+at state e. `penalty` terms (zero in a band, quadratic, then linear outside) are state constraints.
+
 ## Viewer
 
 The viewer is a page in the browser, served by `freedyn2 view` on localhost. Python prepares

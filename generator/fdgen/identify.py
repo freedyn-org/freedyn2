@@ -213,7 +213,7 @@ class Identification(ModelRuns):
 def minimize(fun, x0, lower, upper, max_iter=50, gtol=1e-6, ftol=1e-12, callback=None, memory=10):
     """Minimize f(x) within lower <= x <= upper with its gradient: fun(x) -> (f, g). Projected
     L-BFGS (two-loop recursion on the free variables, Armijo backtracking along the projected
-    path). A failed evaluation (an exception, f not finite) counts as a too long step. Stops when
+    path; when that fails, once more along the steepest descent with the curvature forgotten). A failed evaluation (an exception, f not finite) counts as a too long step. Stops when
     the projected gradient (infinity norm) is below gtol times that at the start, the cost changes
     by less than ftol relative, or after max_iter iterations. Returns {x, f, g, f0, iterations, evaluations,
     converged, message}."""
@@ -231,9 +231,11 @@ def minimize(fun, x0, lower, upper, max_iter=50, gtol=1e-6, ftol=1e-12, callback
         return (float(f), np.asarray(g, dtype=float)) if math.isfinite(f) else (math.inf, None)
 
     x = clip(np.asarray(x0, dtype=float))
-    f, g = evaluate(x)
-    if g is None:
-        raise RuntimeError("the cost cannot be evaluated at the start values")
+    evaluations += 1
+    f, g = fun(x)  # at the start a failure is an error, with its own message
+    f, g = float(f), np.asarray(g, dtype=float)
+    if not math.isfinite(f):
+        raise RuntimeError("the cost is not finite at the start values")
     f0, S, Y = f, [], []
     message, converged, k = "iteration limit", False, 0
     pg0 = np.max(np.abs(x - clip(x - g)))
@@ -267,6 +269,9 @@ def minimize(fun, x0, lower, upper, max_iter=50, gtol=1e-6, ftol=1e-12, callback
                 break
             step *= 0.5
         if not accepted:
+            if S:  # the quasi-Newton direction failed: forget the curvature, steepest descent
+                S, Y = [], []
+                continue
             message = "line search failed (no decrease along the direction)"
             break
         s, y = x_new - x, g_new - g

@@ -68,12 +68,24 @@ class OptimalControl(ModelRuns):
     controls: names of inputs, or {name: {start, lower, upper, scale}} (start: a number or the
     values at the grid points, default the input's default value; scale: the magnitude for the
     optimizer, default from the bounds or the start). cost: terms of freedyn2_adjoint (references
-    "file.csv:column" relative to the model file). effort, smoothness: weights of the
-    regularization, a number or {name: number}. inputs: other inputs over time held as given
-    ({name: (t, values)}). options: of freedyn2_adjoint (--end-time, --step, --adaptive ...)."""
+    "file.csv:column" relative to the model file; ("penalty", channel, weight, lower, upper[,
+    linear]) a state constraint). effort, smoothness: weights of the regularization, a number or
+    {name: number}. options: of freedyn2_adjoint (--end-time, --step, --adaptive ...).
+
+    Time-optimal control (free end time, Eichmair et al.): end = (channel, value) ends the cost
+    where the channel first crosses the value (the finish line), time_weight the weight of that end
+    time in the cost. The run must reach it: its end time (end_time of the model or --end-time) is
+    the latest end, and the grid should cover it. A run that does not reach the end counts as a
+    failed evaluation (the optimizer takes a shorter step)."""
 
     def __init__(self, model_path, controls, cost, grid, effort=None, smoothness=None, options=(), overrides=None,
-                 workdir=None, program=None):
+                 workdir=None, program=None, end=None, time_weight=0.0):
+        cost = list(cost)
+        if end is not None:
+            channel, value = end
+            cost.append(("end", channel, float(value)))
+        if time_weight:
+            cost.append(("time", float(time_weight)))
         super().__init__(model_path, cost, options, overrides, workdir, program)
         if isinstance(controls, (list, tuple, str)):
             controls = {c: {} for c in ([controls] if isinstance(controls, str) else controls)}
@@ -129,13 +141,13 @@ class OptimalControl(ModelRuns):
         G = np.column_stack([np.asarray(series[n], dtype=float) for n in self.names])
         R, GR = regularization(self.t, U, self.effort, self.smoothness)
         J = g["cost"] + R
-        self.history.append({"cost": J, "tracking": g["cost"], "regularization": R})
+        self.history.append({"cost": J, "tracking": g["cost"], "regularization": R, "end_time": g["end_time"]})
         return J, G + GR
 
     def run(self, max_iter=200, gtol=1e-6, ftol=1e-12, callback=None):
         """Optimize from the start values; returns {t, controls: {name: values}, start, cost,
-        start_cost, iterations, evaluations, converged, message, history}. callback(iteration,
-        {name: values}, cost) after each iteration."""
+        start_cost, end_time (of the cost, at the result), iterations, evaluations, converged,
+        message, history}. callback(iteration, {name: values}, cost) after each iteration."""
         s = np.broadcast_to(self.scale, self.start.shape)
 
         def fun(x):
@@ -146,6 +158,8 @@ class OptimalControl(ModelRuns):
         cb = (lambda k, x, f: callback(k, unpack(x), f)) if callback else None
         r = minimize(fun, (self.start / s).ravel(), (self.lower / s).ravel(), (self.upper / s).ravel(), max_iter,
                      gtol, ftol, cb)
+        at_result = [h for h in self.history if h["cost"] == r["f"]]  # the evaluation at the result
         return {"t": self.t.copy(), "controls": unpack(r["x"]), "start": dict(zip(self.names, self.start.T.copy())),
-                "cost": r["f"], "start_cost": r["f0"], "iterations": r["iterations"], "evaluations": r["evaluations"],
-                "converged": r["converged"], "message": r["message"], "history": self.history}
+                "cost": r["f"], "start_cost": r["f0"], "end_time": at_result[-1]["end_time"] if at_result else None,
+                "iterations": r["iterations"], "evaluations": r["evaluations"], "converged": r["converged"],
+                "message": r["message"], "history": self.history}

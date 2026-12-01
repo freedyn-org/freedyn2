@@ -128,6 +128,26 @@ double CostTerm::reference(double time) const {
   return value[hi - 1] + w * (value[hi] - value[hi - 1]);
 }
 
+double CostTerm::phi(double y, double time, double& dphi) const {
+  if (kind != penalty) {
+    const double d = y - reference(time);
+    dphi = weight * d;
+    return 0.5 * weight * d * d;
+  }
+  const double d = y > upper ? y - upper : y < lower ? y - lower : 0.0;  // signed distance outside
+  const double a = std::abs(d), sign = d > 0 ? 1.0 : -1.0;
+  if (a == 0.0) {
+    dphi = 0.0;
+    return 0.0;
+  }
+  if (linear > 0.0 && a > linear) {
+    dphi = weight * sign * linear;
+    return weight * (0.5 * linear * linear + linear * (a - linear));
+  }
+  dphi = weight * d;
+  return 0.5 * weight * d * d;
+}
+
 // --- the adjoint ------------------------------------------------------------------------------
 
 Adjoint::Adjoint(System& sys, const HhtIntegrator& hht, const Model& model, const std::string& linear_solver)
@@ -358,16 +378,17 @@ void Adjoint::solve_transposed(const CsrMatrix& A, const std::vector<double>& b,
   ls_->solve(b.data(), x.data());
 }
 
-Gradient Adjoint::gradient(const Trajectory& traj, const std::vector<CostTerm>& cost) {
+Gradient Adjoint::gradient(const Trajectory& traj, const Cost& cost) {
   System& sys = sys_;
   const std::vector<RecordedState>& S = traj.states();
   if (S.empty()) throw std::runtime_error("adjoint: no recorded states (Trajectory::attach before initialize)");
   const int nq = sys.nq(), nv = sys.nv(), nc = sys.nc(), nx = sys.nx(), N = static_cast<int>(S.size()) - 1;
+  const int n_out = static_cast<int>(sys.output_names().size());
   const HhtIntegrator::Scheme sc = hht_.scheme();
   const double beta = sc.beta, gamma = sc.gamma;
-  for (const CostTerm& term : cost)
-    if (term.channel < 0 || term.channel >= static_cast<int>(sys.output_names().size()))
-      throw std::runtime_error("adjoint: cost term of an unknown channel");
+  for (const CostTerm& term : cost.terms)
+    if (term.channel < 0 || term.channel >= n_out) throw std::runtime_error("adjoint: cost term of an unknown channel");
+  if (cost.end_channel >= n_out) throw std::runtime_error("adjoint: end condition of an unknown channel");
 
   Gradient G;
   G.p.resize(elems_.size());
@@ -381,8 +402,86 @@ Gradient Adjoint::gradient(const Trajectory& traj, const std::vector<CostTerm>& 
   G.inputs.assign(N + 1, std::vector<double>(sys.n_inputs(), 0.0));
   for (const RecordedState& s : S) G.t.push_back(s.t);
 
+  // The channels of the cost at every state (a pass forward over the recorded states).
+  std::vector<int> used;  // channels, each once
+  auto use = [&](int c) {
+    if (c >= 0 && std::find(used.begin(), used.end(), c) == used.end()) used.push_back(c);
+  };
+  for (const CostTerm& term : cost.terms) use(term.channel);
+  use(cost.end_channel);
+  auto col = [&](int c) { return static_cast<int>(std::find(used.begin(), used.end(), c) - used.begin()); };
+  std::vector<double> y;
+  std::vector<std::vector<double>> Y(N + 1, std::vector<double>(used.size()));
+  for (int n = 0; n <= N; ++n) {
+    restore(S[n], S[n]);
+    sys.outputs(y);
+    for (size_t j = 0; j < used.size(); ++j) Y[n][j] = y[used[j]];
+  }
+  // The end: the run's end, or the first crossing of the end condition between states e-1 and e
+  // at t_end = t_e-1 + theta h (linear in the condition between them).
+  int e = N;
+  double theta = 1.0, dtheta_a = 0.0, dtheta_b = 0.0;  // d theta / d g_e-1, d theta / d g_e
+  if (cost.end_channel >= 0) {
+    const int j = col(cost.end_channel);
+    const double g0 = Y[0][j] - cost.end_value;
+    if (g0 == 0.0) throw std::runtime_error("adjoint: the end condition holds at the start");
+    e = -1;
+    for (int n = 1; n <= N && e < 0; ++n)
+      if ((Y[n][j] - cost.end_value) * g0 <= 0.0) e = n;
+    if (e < 0)
+      throw std::runtime_error("adjoint: the end condition (" + sys.output_names()[cost.end_channel] +
+                               " = " + std::to_string(cost.end_value) + ") is not reached in the run");
+    const double ga = Y[e - 1][j] - cost.end_value, gb = Y[e][j] - cost.end_value;
+    theta = ga / (ga - gb);
+    dtheta_a = -gb / ((ga - gb) * (ga - gb));
+    dtheta_b = ga / ((ga - gb) * (ga - gb));
+  }
+  G.end_state = e;
+  const double h_end = e > 0 ? S[e].t - S[e - 1].t : 0.0;
+  G.end_time = e > 0 ? S[e - 1].t + theta * h_end : S[0].t;
+  // Quadrature weights on [0, t_end]: trapezoidal up to t_e-1, then the part theta of the last
+  // interval with the integrand linear in it: theta h ((2 - theta) phi_e-1 + theta phi_e) / 2.
+  std::vector<double> eta(N + 1, 0.0);
+  for (int n = 0; n < e - 1; ++n) {
+    const double h = S[n + 1].t - S[n].t;
+    eta[n] += 0.5 * h, eta[n + 1] += 0.5 * h;
+  }
+  if (e > 0) eta[e - 1] += 0.5 * theta * h_end * (2.0 - theta), eta[e] += 0.5 * theta * theta * h_end;
+  // Cost and its cotangents C[n][j] with respect to the channels at every state.
+  std::vector<std::vector<double>> C(N + 1, std::vector<double>(used.size(), 0.0));
+  std::vector<double> phi_n(N + 1, 0.0);  // the integrand at each state
+  double dJ_dtheta = 0.0, dphi;
+  for (const CostTerm& term : cost.terms) {
+    const int j = col(term.channel);
+    if (term.kind == CostTerm::final) {  // at t_end, the channel interpolated as the end time is
+      const double ye = e > 0 ? (1.0 - theta) * Y[e - 1][j] + theta * Y[e][j] : Y[0][j];
+      G.cost += term.phi(ye, G.end_time, dphi);
+      if (e > 0) {
+        C[e - 1][j] += (1.0 - theta) * dphi, C[e][j] += theta * dphi;
+        dJ_dtheta += dphi * (Y[e][j] - Y[e - 1][j]);
+      } else {
+        C[0][j] += dphi;
+      }
+      continue;
+    }
+    for (int n = 0; n <= e; ++n) {
+      const double v = term.phi(Y[n][j], S[n].t, dphi);
+      phi_n[n] += v;
+      G.cost += eta[n] * v;
+      C[n][j] += eta[n] * dphi;
+    }
+  }
+  G.cost += cost.time_weight * G.end_time;
+  if (cost.end_channel >= 0 && e > 0) {
+    // d J / d t_end = time weight + integrand at t_end; t_end = t_e-1 + theta h
+    dJ_dtheta += h_end * (cost.time_weight + (1.0 - theta) * phi_n[e - 1] + theta * phi_n[e]);
+    const int j = col(cost.end_channel);
+    C[e - 1][j] += dJ_dtheta * dtheta_a;
+    C[e][j] += dJ_dtheta * dtheta_b;
+  }
+
   std::vector<double> gq(nq, 0.0), gv(nv, 0.0), gqdd(nv, 0.0), ga(nv, 0.0), glam(nc, 0.0);
-  std::vector<double> y, wy, gx(nx), mu, nu, uq, uincr, eq, ev, ea(nv);
+  std::vector<double> wy, gx(nx), mu, nu, uq, uincr, eq, ev, ea(nv);
   // gp holds the parameter cotangents of one state: into G (parameters, inputs at that state)
   auto collect = [&](int n) {
     for (size_t k = 0; k < elems_.size(); ++k)
@@ -393,29 +492,19 @@ Gradient Adjoint::gradient(const Trajectory& traj, const std::vector<CostTerm>& 
       for (const System::InputSlot& slot : sys.input_slots_[i]) G.inputs[n][i] += gp[slot.elem][slot.p];
     for (auto& v : gp) std::fill(v.begin(), v.end(), 0.0);
   };
-  // trapezoidal weights of the integral terms on the recorded states
-  auto eta = [&](int n) {
-    if (N == 0) return 0.0;
-    const double left = n > 0 ? S[n].t - S[n - 1].t : 0.0, right = n < N ? S[n + 1].t - S[n].t : 0.0;
-    return 0.5 * (left + right);
-  };
-  // the cost terms at state n (System restored there): value and cotangents
+  // the cotangents of the cost at state n (System restored there)
   auto cost_at = [&](int n) {
-    sys.outputs(y);
-    wy.assign(y.size(), 0.0);
+    wy.assign(n_out, 0.0);
     bool any = false;
-    for (const CostTerm& term : cost) {
-      if (term.final && n != N) continue;
-      const double w = term.weight * (term.final ? 1.0 : eta(n));
-      const double d = y[term.channel] - term.reference(S[n].t);
-      G.cost += 0.5 * w * d * d;
-      wy[term.channel] += w * d;
-      any = any || w * d != 0.0;
+    for (size_t j = 0; j < used.size(); ++j) {
+      wy[used[j]] += C[n][j];
+      any = any || C[n][j] != 0.0;
     }
     if (any) out_vjp(wy, gq, gv, gqdd, glam, gp);
   };
 
-  for (int n = N; n >= 1; --n) {
+  // states after the end do not enter the cost: the sweep starts at the end state
+  for (int n = e; n >= 1; --n) {
     const RecordedState &s = S[n], &s0 = S[n - 1];
     restore(s, s);
     cost_at(n);

@@ -28,7 +28,12 @@ void usage() {
                "                    [--input NAME=VALUE] [--inputs FILE.csv]\n"
                "COST: one term per line, # comments:\n"
                "  integral CHANNEL WEIGHT [TARGET | FILE.csv:COLUMN]   0.5 WEIGHT integral (y - ref)^2 dt\n"
-               "  final CHANNEL WEIGHT [TARGET | FILE.csv:COLUMN]      0.5 WEIGHT (y(T) - ref)^2\n"
+               "  final CHANNEL WEIGHT [TARGET | FILE.csv:COLUMN]      0.5 WEIGHT (y(t_end) - ref)^2\n"
+               "  penalty CHANNEL WEIGHT LOWER UPPER [LINEAR]          WEIGHT integral P(y) dt: 0 in [LOWER, UPPER],\n"
+               "                                                       0.5 d^2 outside, linear beyond d = LINEAR\n"
+               "  end CHANNEL VALUE                                    t_end: where CHANNEL first crosses VALUE\n"
+               "                                                       (default: the end time of the run)\n"
+               "  time WEIGHT                                          WEIGHT t_end (time-optimal control)\n"
                "  (a reference FILE.csv has the header t,NAME,...; linear between its rows)\n";
 }
 
@@ -88,43 +93,61 @@ struct Table {
   }
 };
 
-std::vector<fd::CostTerm> read_cost(const std::string& path, const fd::System& sys) {
+fd::Cost read_cost(const std::string& path, const fd::System& sys) {
   std::ifstream in(path);
   if (!in) throw std::runtime_error("cannot open " + path);
   std::string dir = path.substr(0, path.find_last_of("/\\") + 1);
-  std::vector<fd::CostTerm> terms;
+  fd::Cost cost;
+  auto channel_index = [&](const std::string& channel) {
+    const auto& names = sys.output_names();
+    const auto it = std::find(names.begin(), names.end(), channel);
+    if (it == names.end()) throw std::runtime_error(path + ": the model has no output channel " + channel);
+    return static_cast<int>(it - names.begin());
+  };
   std::string line;
   while (std::getline(in, line)) {
     line = line.substr(0, line.find('#'));
     std::istringstream ss(line);
     std::string kind, channel, ref;
     if (!(ss >> kind)) continue;
+    if (kind == "time") {
+      if (!(ss >> cost.time_weight)) throw std::runtime_error(path + ": time WEIGHT expected");
+      continue;
+    }
+    if (kind == "end") {
+      if (!(ss >> channel >> cost.end_value)) throw std::runtime_error(path + ": end CHANNEL VALUE expected");
+      cost.end_channel = channel_index(channel);
+      continue;
+    }
     fd::CostTerm term;
-    if (kind != "integral" && kind != "final") throw std::runtime_error(path + ": a term is integral or final, not " + kind);
-    term.final = kind == "final";
+    if (kind == "integral") term.kind = fd::CostTerm::integral;
+    else if (kind == "final") term.kind = fd::CostTerm::final;
+    else if (kind == "penalty") term.kind = fd::CostTerm::penalty;
+    else throw std::runtime_error(path + ": a term is integral, final, penalty, end or time, not " + kind);
     if (!(ss >> channel >> term.weight)) throw std::runtime_error(path + ": " + kind + " CHANNEL WEIGHT expected");
-    const auto& names = sys.output_names();
-    const auto it = std::find(names.begin(), names.end(), channel);
-    if (it == names.end()) throw std::runtime_error(path + ": the model has no output channel " + channel);
-    term.channel = static_cast<int>(it - names.begin());
-    if (ss >> ref) {
+    term.channel = channel_index(channel);
+    if (term.kind == fd::CostTerm::penalty) {
+      if (!(ss >> term.lower >> term.upper)) throw std::runtime_error(path + ": penalty CHANNEL WEIGHT LOWER UPPER expected");
+      if (term.lower > term.upper) throw std::runtime_error(path + ": penalty with LOWER above UPPER");
+      ss >> term.linear;
+    } else if (ss >> ref) {
       const auto colon = ref.rfind(':');
       if (colon != std::string::npos && colon > 1) {  // FILE.csv:COLUMN (not a Windows drive letter)
         std::string file = ref.substr(0, colon);
         if (!(file.size() > 1 && (file[0] == '/' || file[1] == ':'))) file = dir + file;
         Table table;
         table.load(file);
-        const int col = table.column(ref.substr(colon + 1));
-        if (col < 0) throw std::runtime_error(file + ": no column " + ref.substr(colon + 1));
+        const int c = table.column(ref.substr(colon + 1));
+        if (c < 0) throw std::runtime_error(file + ": no column " + ref.substr(colon + 1));
         term.t = table.t;
-        for (const auto& row : table.rows) term.value.push_back(row[col]);
+        for (const auto& row : table.rows) term.value.push_back(row[c]);
       } else {
         term.target = std::stod(ref);
       }
     }
-    terms.push_back(term);
+    cost.terms.push_back(term);
   }
-  return terms;
+  return cost;
 }
 
 std::string num(double v) {
@@ -214,7 +237,7 @@ int main(int argc, char** argv) {
     auto before_step = [&](double t_new) {
       for (size_t k = 0; k < series_input.size(); ++k) sys.set_input(series_input[k], series.value(t_new, static_cast<int>(k)));
     };
-    const std::vector<fd::CostTerm> cost = read_cost(cost_path, sys);
+    const fd::Cost cost = read_cost(cost_path, sys);
 
     fd::HhtIntegrator hht(sys, s, linear_solver);
     fd::Trajectory traj;
@@ -259,7 +282,8 @@ int main(int argc, char** argv) {
 
     std::ofstream out(out_path);
     if (!out) throw std::runtime_error("cannot write " + out_path);
-    out << "{\n  \"cost\": " << num(g.cost) << ",\n  \"states\": " << g.t.size() << ",\n  \"parameters\": [";
+    out << "{\n  \"cost\": " << num(g.cost) << ",\n  \"end_time\": " << num(g.end_time) << ",\n  \"end_state\": "
+        << g.end_state << ",\n  \"states\": " << g.t.size() << ",\n  \"parameters\": [";
     for (size_t k = 0; k < model.elements.size(); ++k) {
       std::vector<double> free(g.p_free[k].begin(), g.p_free[k].end());
       out << (k ? "," : "") << "\n    {\"element\": " << json_string(model.elements[k].name)
@@ -291,7 +315,8 @@ int main(int argc, char** argv) {
       out << "\n  },\n";
     }
     out << "  \"q0\": " << json_array(g.q0) << ",\n  \"qd0\": " << json_array(g.qd0) << "\n}\n";
-    std::printf("model %s: %ld steps, cost %.10g, gradient: %s\n", model.name.c_str(), n_steps, g.cost, out_path.c_str());
+    std::printf("model %s: %ld steps, cost %.10g, end time %.10g, gradient: %s\n", model.name.c_str(), n_steps, g.cost,
+                g.end_time, out_path.c_str());
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << '\n';
     return 1;

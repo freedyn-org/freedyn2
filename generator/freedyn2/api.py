@@ -376,25 +376,25 @@ def gradient(model, parameters, measurements=None, weight=1.0, cost=(), end_time
 
 class Optimized:
     """The result of optimal_control: t (the grid), controls {name: values at t}, start, cost,
-    start_cost, iterations, evaluations, converged, message, history ([{cost, tracking,
+    start_cost, end_time (where the cost ends: the end condition's crossing, else the run's end), iterations, evaluations, converged, message, history ([{cost, tracking,
     regularization}] per evaluation) and inputs_file (the controls as an inputs file: run the model
     with them by freedyn2.run(model, options=["--inputs", r.inputs_file]))."""
 
     def __init__(self, r, inputs_file):
         self.t, self.controls, self.start = r["t"], r["controls"], r["start"]
-        self.cost, self.start_cost = r["cost"], r["start_cost"]
+        self.cost, self.start_cost, self.end_time = r["cost"], r["start_cost"], r["end_time"]
         self.iterations, self.evaluations, self.converged, self.message = (r["iterations"], r["evaluations"],
                                                                          r["converged"], r["message"])
         self.history, self.inputs_file = r["history"], inputs_file
 
     def __repr__(self):
         return (f"<freedyn2.Optimized {', '.join(self.controls)} at {len(self.t)} points: cost {self.cost:.4g} "
-                f"(start {self.start_cost:.4g}), {self.message}>")
+                f"(start {self.start_cost:.4g}), end time {self.end_time:.6g}, {self.message}>")
 
 
 def optimal_control(model, controls, targets=None, weight=1.0, cost=(), grid=None, points=None, effort=None,
-                    smoothness=None, end_time=None, step=None, inputs=None, options=(), max_iter=200, gtol=1e-6,
-                    callback=None, workdir=None, profile="v2", program=None):
+                    smoothness=None, end=None, time_weight=0.0, end_time=None, step=None, inputs=None, options=(),
+                    max_iter=200, gtol=1e-6, callback=None, workdir=None, profile="v2", program=None):
     """Runtime inputs over time that minimize a cost, with the gradient of the discrete adjoint
     method (docs/python-api.md, Optimal control).
 
@@ -405,7 +405,10 @@ def optimal_control(model, controls, targets=None, weight=1.0, cost=(), grid=Non
     (channel - target)^2 dt (weight a number or {channel: number}); cost: further terms (kind,
     channel, weight[, reference]) with kind integral or final. effort, smoothness: regularization
     0.5 w integral u^2 dt, 0.5 w integral u'^2 dt per control (a number or {name: number}).
-    end_time, step, inputs, options as for run. callback(iteration, {name: values}, cost). An
+    Time-optimal control: end=(channel, value) ends the cost where the channel first crosses the
+    value (a finish line), time_weight weighs that time; ("penalty", channel, weight, lower, upper[,
+    linear]) in cost keeps a channel within bounds. end_time (the latest end), step, inputs,
+    options as for run. callback(iteration, {name: values}, cost). An
     Optimized."""
     import numpy as np
 
@@ -418,8 +421,8 @@ def optimal_control(model, controls, targets=None, weight=1.0, cost=(), grid=Non
     for channel, ref in (targets or {}).items():
         w = weight.get(channel, 1.0) if isinstance(weight, dict) else weight
         terms.append(("integral", channel, w, ref))
-    if not terms:
-        raise ValueError("no cost: give targets ({channel: 'file.csv:column' or a number}) or cost terms")
+    if not terms and not time_weight:
+        raise ValueError("no cost: give targets ({channel: 'file.csv:column' or a number}), cost terms or time_weight")
     if grid is None:
         if not points:
             raise ValueError("give the time grid of the controls: grid (seconds) or points")
@@ -427,7 +430,7 @@ def optimal_control(model, controls, targets=None, weight=1.0, cost=(), grid=Non
     opts = list(_options(end_time, step, None, inputs, options))
     try:
         oc = control.OptimalControl(model.path, controls, terms, grid, effort, smoothness, opts, model.overrides,
-                                    workdir, program)
+                                    workdir, program, end, time_weight)
     except FileNotFoundError as e:
         raise RuntimeNotFoundError(str(e)) from None
     r = oc.run(max_iter=max_iter, gtol=gtol, callback=callback)

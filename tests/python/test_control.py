@@ -114,3 +114,88 @@ def test_bounds_hold(crane):
     assert np.max(r.controls["F"]) <= 300.0
     assert np.max(r.controls["F"]) == pytest.approx(300.0)
     assert r.cost < 0.1 * r.start_cost
+
+
+# --- time-optimal control (free end time, Eichmair et al.) ---------------------------------------
+
+SLED = """\
+model: sled
+gravity: [0, 0, 0]
+inputs: {F: 0.0}
+bodies:
+  sled: {mass: 1.0, inertia: [1, 1, 1]}
+joints:
+  rail: {type: prismatic, body1: sled, location: [0, 0, 0], orientation: [0.7071068, 0, 0.7071068, 0]}
+forces:
+  push: {type: expression_force, body1: sled, direction: [1, 0, 0], force: F}
+solver: {type: HHT, alpha: -0.1, end_time: 3.0, step: 0.005, output_step: 0.01}
+"""
+
+
+@pytest.fixture(scope="module")
+def sled(tmp_path_factory):
+    """A sled of 1 kg on a rail, pushed by the force F (an input), |F| <= 1 N, to x = 1 m."""
+    from fdgen import adjoint
+    try:
+        adjoint.find_adjoint()
+    except FileNotFoundError:
+        pytest.skip("freedyn2_adjoint not built")
+    d = tmp_path_factory.mktemp("sled")
+    (d / "sled.fd2").write_text(SLED)
+    return d
+
+
+def test_time_optimal_gradient_against_finite_differences(sled):
+    """With the end at the crossing of x = 1 (interpolated between steps), the time, a final value
+    there and a penalty of the velocity: the gradient equals central differences."""
+    grid = np.linspace(0, 3, 31)
+    cost = [("final", "sled.Rdot_x", 10.0, 0.0), ("penalty", "sled.Rdot_x", 5.0, -0.5, 0.8, 0.1)]
+    oc = control.OptimalControl(sled / "sled.fd2", {"F": {"lower": -1, "upper": 1}}, cost, grid, workdir=sled / "fd",
+                                end=("sled.R_x", 1.0), time_weight=1.0)
+    U = (1 - 2 * grid / 3)[:, None]
+    J, G = oc.evaluate(U)
+    assert 1.5 < oc.history[-1]["end_time"] < 2.0
+    for k in (0, 6, 14, 20, 26):
+        eps = 1e-6
+        V = U.copy()
+        V[k, 0] += eps
+        Jp = oc.evaluate(V)[0]
+        V[k, 0] -= 2 * eps
+        Jm = oc.evaluate(V)[0]
+        fd = (Jp - Jm) / (2 * eps)
+        assert abs(G[k, 0] - fd) <= 1e-6 * abs(fd) + 1e-8, (k, G[k, 0], fd)
+    assert G[-1, 0] == 0.0  # after the end: no influence
+
+
+def test_time_optimal_full_force(sled):
+    """Minimum time to x = 1 with |F| <= 1: full force throughout, t = sqrt(2)."""
+    import freedyn2
+    r = freedyn2.optimal_control(sled / "sled.fd2", {"F": {"start": 0.5, "lower": -1, "upper": 1}}, points=31,
+                                 end=("sled.R_x", 1.0), time_weight=1.0, workdir=sled / "full")
+    assert r.end_time == pytest.approx(np.sqrt(2), abs=1e-5)
+    np.testing.assert_allclose(r.controls["F"][r.t < 1.4], 1.0)
+
+
+def test_time_optimal_rest_to_rest(sled):
+    """To x = 1 and nearly at rest (0.5 w v^2 at the end, w = 10): bang-bang, full force, then full
+    braking from about 1 s. Exact optimum of that cost, switching at ts: J(ts) = 2 ts -
+    sqrt(2 (ts^2 - 1)) + w (ts^2 - 1), minimal 1.9545 at ts = 1.0021, t_end = 1.9132; the control
+    linear between points 0.1 s apart comes within 0.5 %."""
+    import freedyn2
+    grid = np.linspace(0, 3, 31)
+    r = freedyn2.optimal_control(sled / "sled.fd2", {"F": {"start": 1 - 2 * grid / 3, "lower": -1, "upper": 1}},
+                                 cost=[("final", "sled.Rdot_x", 10.0, 0.0)], grid=grid, end=("sled.R_x", 1.0),
+                                 time_weight=1.0, max_iter=300, workdir=sled / "rest")
+    assert r.cost == pytest.approx(1.95454, rel=5e-3)
+    assert r.end_time == pytest.approx(1.91320, rel=5e-3)
+    F = r.controls["F"]
+    np.testing.assert_allclose(F[grid < 0.95], 1.0)
+    np.testing.assert_allclose(F[(grid > 1.05) & (grid < 1.85)], -1.0)
+
+
+def test_time_optimal_end_not_reached(sled):
+    """A start that does not reach the end: an error that says so."""
+    import freedyn2
+    with pytest.raises(RuntimeError, match="end condition .* is not reached"):
+        freedyn2.optimal_control(sled / "sled.fd2", {"F": {"start": 0.1}}, points=7, end=("sled.R_x", 1.0),
+                                 time_weight=1.0, workdir=sled / "short")
