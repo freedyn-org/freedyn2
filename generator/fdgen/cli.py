@@ -7,7 +7,8 @@
   freedyn2 examples [name [-o dir]]                     (list the examples, copy one)
   freedyn2 gui [model ...] [--browser]                  (the app: start page and viewers, fdgen.app)
   freedyn2 update-check                                  (is there a newer release? fdgen.update)
-  freedyn2 compare model.fds ... --legacy <FreeDyn>     (legacy/benchmark.py, see there)
+  freedyn2 compare model.fds ... --legacy <FreeDyn>     (legacy/benchmark.py: a developer tool, in a
+                                                         checkout of the repository only)
   freedyn2 setup-mcp [--client claude-desktop|claude-code|all] [--remove] [--dry-run]  (fdgen.mcp_setup)
   freedyn2 config [key [value]] | freedyn2 doctor     (fdgen.doctor)
   freedyn2 convert model.fds [-o model.fd2] [--profile v2|legacy] [--force]   (fdgen.convert)
@@ -275,15 +276,22 @@ def import_onshape(args):
     return 0
 
 
+def has_compare():
+    """freedyn2 compare (legacy/benchmark.py) is there: in a checkout of the repository, not installed."""
+    return (ROOT / "legacy" / "benchmark.py").is_file()
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "compare":
-        sys.path.insert(0, str(ROOT / "legacy"))
-        try:
-            import benchmark
-        except ImportError:
-            print("freedyn2 compare needs the legacy/ directory of the freedyn2 repository", file=sys.stderr)
+        if not has_compare():
+            print("freedyn2 compare is a developer tool: it runs in a checkout of the freedyn2 repository "
+                  "(its legacy/ folder) with the legacy FreeDyn solver; see legacy/README.md "
+                  "(https://github.com/freedyn-org/freedyn2)", file=sys.stderr)
             return 2
+        sys.path.insert(0, str(ROOT / "legacy"))
+        import benchmark
+
         return benchmark.main(argv[1:])
     ap = argparse.ArgumentParser(prog="freedyn2", description="freedyn2: build and simulate a model")
     from . import __version__
@@ -326,7 +334,8 @@ def main(argv=None):
     g.add_argument("--profile", choices=("v2", "legacy"), default="v2")
     g.add_argument("--runtime", help="path of freedyn2_run")
     sub.add_parser("update-check", help="ask GitHub whether a newer freedyn2 is released (no download)")
-    sub.add_parser("compare", help="legacy FreeDyn against freedyn2 (see freedyn2 compare -h)")
+    if has_compare():  # a developer tool: not in the installed program
+        sub.add_parser("compare", help="legacy FreeDyn against freedyn2 (developer tool; see freedyn2 compare -h)")
     s = sub.add_parser("setup-mcp", help="register the MCP server with Claude Desktop / Claude Code")
     s.add_argument("--client", choices=("claude-desktop", "claude-code", "all"), default="all")
     s.add_argument("--remove", action="store_true", help="unregister it")

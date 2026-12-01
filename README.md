@@ -46,7 +46,7 @@ compiled runtime and its KLU libraries):
 ```sh
 uv tool install "freedyn2[gui,compiler]"   # with uv (https://docs.astral.sh/uv/): also installs a Python if needed
 pip install "freedyn2[gui,compiler]"       # or with pip, into the current environment
-freedyn2 run model.fd2                    # the command line: run, view, gui, check, examples, mcp, compare, doctor
+freedyn2 run model.fd2                    # the command line: run, view, gui, check, examples, mcp, doctor, ...
 ```
 
 Extras: `gui` (pywebview: `freedyn2 gui` in a window of its own), `compiler` (ziglang: a C

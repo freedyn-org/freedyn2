@@ -5,6 +5,14 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ## [Unreleased]
 
+## [0.1.0rc6] - 2026-12-01
+
+Release candidate with model files of their own extension, `.fd2` (YAML as before; `.yaml` and
+`.yml` are still read), associated with freedyn2 by the Windows installer, and with rotary inertia
+for flexible bodies of beam elements. The feature set of 0.1.0: from here on only fixes until the
+release. Not signed: Windows SmartScreen warns on the first start; check the download against
+SHA256SUMS.
+
 ### Changed
 
 - Model files end in **`.fd2`** (the content is YAML as before). The extension tells model files
@@ -14,6 +22,10 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
   `import-onshape`, *new model* and the examples write `.fd2`. Model files of the release
   candidates (`.yaml`, `.yml`) are still read, run and edited; renamed to `.fd2` they are the same
   model. Syntax highlighting elsewhere: docs/reference/model-file.md.
+- `freedyn2 compare` (legacy FreeDyn against freedyn2) is a developer tool: it is listed only in
+  a checkout of the repository, where its `legacy/` folder is. Installed (installer, pip), it was
+  in `freedyn2 --help` and the command table of the docs, but only said that it needs the
+  repository; it now says that it is a developer tool and where to find it.
 
 ### Fixed
 

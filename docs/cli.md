@@ -18,7 +18,6 @@ freedyn2 mcp [--workdir DIR]
 freedyn2 setup-mcp [--client claude-desktop|claude-code|all] [--remove] [--dry-run]
 freedyn2 config [KEY [VALUE] | KEY --unset]
 freedyn2 doctor
-freedyn2 compare model.fds ... --legacy <FreeDyn>
 ```
 
 | command | |
@@ -40,12 +39,14 @@ freedyn2 compare model.fds ... --legacy <FreeDyn>
 | `setup-mcp` | register the MCP server with Claude Desktop and Claude Code ([below](#setup-mcp)) |
 | `config` | show or set the user configuration, e.g. `freedyn2 config compiler zig` ([below](#config)) |
 | `doctor` | what this installation finds: runtime, compiler, directories, MCP registration ([below](#doctor)) |
-| `compare` | legacy FreeDyn against freedyn2 on `.fds` models (needs the legacy program) |
 
 `.fds` models of the legacy FreeDyn are read by `run`, `view`, `check`, `gui` and `fmu`;
 `--profile legacy` runs them with the legacy algorithms (for comparisons), the default `v2` with
 freedyn2's. `--runtime PATH` (of these commands) uses another `freedyn2_run`, as
 `FREEDYN2_RUN` does. `freedyn2 --version` prints the version.
+
+`freedyn2 compare` (legacy FreeDyn against freedyn2) is a developer tool: it runs only in a
+checkout of the repository, with the legacy solver ([Coming from FreeDyn](from-freedyn.md#freedyn2-compare)).
 
 ## convert
 

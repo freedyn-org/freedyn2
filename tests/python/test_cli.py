@@ -220,3 +220,17 @@ def test_examples_copy_their_data_files(tmp_path):
     from fdgen.model import data_files
 
     assert data_files(tmp_path / "car_on_crg.fd2") == [Path("data/test_track.crg")]
+
+
+def test_compare_only_in_a_checkout(tmp_path, monkeypatch, capsys):
+    assert cli.has_compare()  # the repository: legacy/benchmark.py
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    assert "compare" in capsys.readouterr().out
+    monkeypatch.setattr(cli, "ROOT", tmp_path)  # installed: no legacy/ folder
+    assert not cli.has_compare()
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    assert "compare" not in capsys.readouterr().out
+    assert cli.main(["compare", "model.fds"]) == 2
+    assert "developer tool" in capsys.readouterr().err
