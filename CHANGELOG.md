@@ -22,6 +22,10 @@ SHA256SUMS.
   `import-onshape`, *new model* and the examples write `.fd2`. Model files of the release
   candidates (`.yaml`, `.yml`) are still read, run and edited; renamed to `.fd2` they are the same
   model. Syntax highlighting elsewhere: docs/reference/model-file.md.
+- `freedyn2 compare` (legacy FreeDyn against freedyn2) is a developer tool: it is listed only in
+  a checkout of the repository, where its `legacy/` folder is. Installed (installer, pip), it was
+  in `freedyn2 --help` and the command table of the docs, but only said that it needs the
+  repository; it now says that it is a developer tool and where to find it.
 
 ### Fixed
 
