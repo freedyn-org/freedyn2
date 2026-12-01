@@ -37,7 +37,7 @@ def test_stretched_equilibrium_stays_at_rest(tmp_path):
         runtime = cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    path = tmp_path / "stacked.yaml"
+    path = tmp_path / "stacked.fd2"
     path.write_text(yaml.safe_dump(stacked_parallelogram()))
     fdm, _, _ = cli.build(path, tmp_path)
     _, stdout = cli.simulate(runtime, fdm, tmp_path / "r.csv")

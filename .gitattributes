@@ -3,3 +3,5 @@
 *.bat text eol=crlf
 installer/windows/*.txt text eol=crlf
 installer/windows/*.iss text eol=crlf
+# Model files are YAML (GitHub: highlighting and language statistics)
+*.fd2 text eol=lf linguist-language=YAML

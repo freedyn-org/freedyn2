@@ -29,7 +29,7 @@ def run(tools, tmp_path, model, *options):
     """Results of freedyn2_run (Eigen's SparseLU, as in the FMU) by channel."""
     work = tmp_path / "run"
     work.mkdir(exist_ok=True)
-    fdm, _, _ = cli.build(ROOT / "examples" / f"{model}.yaml", work)
+    fdm, _, _ = cli.build(ROOT / "examples" / f"{model}.fd2", work)
     out = work / f"{model}.csv"
     subprocess.run([str(tools[0]), str(fdm), "-o", str(out), "--linear-solver", "sparselu", *options], check=True,
                    capture_output=True)
@@ -42,7 +42,7 @@ def test_fmu_is_the_model(tools, tmp_path, fmi):
     """input_oscillator (a model plugin, runtime inputs, a driver): the FMU passes FMPy's
     validation, and with constant inputs its outputs at the communication points are those of
     freedyn2_run (the same steps: to round-off)."""
-    path, v = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", fmi)
+    path, v = fmu.export(ROOT / "examples" / "input_oscillator.fd2", tmp_path / "osc.fmu", fmi)
     assert validate_fmu(str(path)) == []
     assert v["inputs"] == ["F", "z_set"] and "mass.R_z" in v["outputs"]
     md = fmpy.read_model_description(str(path))
@@ -59,7 +59,7 @@ def test_fmu_is_the_model(tools, tmp_path, fmi):
 def test_inputs_drive_the_fmu(tmp_path, tools):
     """An input signal from the master: the force F steps from 0 to 1.5 N at t = 1 s; the mass
     (k = 200 N/m, lightly damped) settles at F / k."""
-    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", "3")
+    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.fd2", tmp_path / "osc.fmu", "3")
     signal = np.array([(0.0, 0.0), (1.0, 0.0), (1.0, 1.5), (12.0, 1.5)], dtype=[("time", float), ("F", float)])
     r = fmpy.simulate_fmu(str(path), stop_time=12.0, output_interval=0.01, input=signal, output=["mass.R_z"])
     z, t = r["mass.R_z"], r["time"]
@@ -86,7 +86,7 @@ def test_input_changed_between_steps_restarts(tmp_path, tools):
     gives the results of a run that had it from the start, and a zero-order-hold input signal
     is followed to second order in the model's step (it was first order: the step after each
     change started from the accelerations of the old input)."""
-    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", "2")
+    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.fd2", tmp_path / "osc.fmu", "2")
     s, vr = _slave(path)
     z = []
     for i in range(300):
@@ -127,7 +127,7 @@ def test_reset(tmp_path, tools, fmi):
     from fmpy.fmi2 import FMU2Slave
     from fmpy.fmi3 import FMU3Slave
 
-    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.yaml", tmp_path / "osc.fmu", fmi)
+    path, _ = fmu.export(ROOT / "examples" / "input_oscillator.fd2", tmp_path / "osc.fmu", fmi)
     md = fmpy.read_model_description(str(path))
     vr = {v.name: v.valueReference for v in md.modelVariables}
     unzipped = fmpy.extract(str(path))
@@ -180,7 +180,7 @@ def test_contact_fmu(tmp_path, tools):
     """bouncing_ball: events within the communication steps. After an event the FMU goes on with
     full steps from it (freedyn2_run with the rest of its grid step), so the steps differ; both
     are as close to a run at a ten times smaller step."""
-    path, _ = fmu.export(ROOT / "examples" / "bouncing_ball.yaml", tmp_path / "ball.fmu", "2")
+    path, _ = fmu.export(ROOT / "examples" / "bouncing_ball.fd2", tmp_path / "ball.fmu", "2")
     z = fmpy.simulate_fmu(str(path), stop_time=1.0, output_interval=1e-3, output=["ball.R_z"])["ball.R_z"]
     run_z = run(tools, tmp_path, "bouncing_ball", "--end-time", "1")["ball.R_z"]
     fine_z = run(tools, tmp_path, "bouncing_ball", "--end-time", "1", "--step", "1e-5")["ball.R_z"]
@@ -190,7 +190,7 @@ def test_contact_fmu(tmp_path, tools):
 
 def test_road_file_in_the_fmu(tmp_path, tools):
     """car_on_crg: the OpenCRG road file goes into the resources of the FMU and is found there."""
-    path, _ = fmu.export(ROOT / "examples" / "car_on_crg.yaml", tmp_path / "car.fmu", "3")
+    path, _ = fmu.export(ROOT / "examples" / "car_on_crg.fd2", tmp_path / "car.fmu", "3")
     names = ["chassis.R_z", "chassis.Rdot_x"]
     r = fmpy.simulate_fmu(str(path), stop_time=0.3, output_interval=0.02, output=names)
     ref = run(tools, tmp_path, "car_on_crg", "--end-time", "0.3")
@@ -202,7 +202,7 @@ def test_errors_of_the_fmu(tmp_path, tools):
     """A step from another time than the slave is at (no rollback) is an error, logged."""
     from fmpy.fmi3 import FMU3Slave
 
-    path, _ = fmu.export(ROOT / "examples" / "pendulum.yaml", tmp_path / "p.fmu", "3")
+    path, _ = fmu.export(ROOT / "examples" / "pendulum.fd2", tmp_path / "p.fmu", "3")
     md = fmpy.read_model_description(str(path))
     unzipped = fmpy.extract(str(path), unzipdir=str(tmp_path / "unzipped"))
     messages = []

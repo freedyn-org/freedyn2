@@ -444,7 +444,7 @@ def test_spline_of_1000_points_is_data(tmp_path):
                             "force": "-100 * lift(z + 1) + 100 * lift(1.0)"}},
          "outputs": {"nested": "lift(lift(zc + 1) + 1)"},
          "solver": {"type": "HHT", "alpha": -0.1, "end_time": 1.5, "step": 1e-3, "output_step": 1e-2}}
-    path = tmp_path / "m.yaml"
+    path = tmp_path / "m.fd2"
     path.write_text(yaml.safe_dump(m))
     t0 = time.perf_counter()
     fdm, model, _ = cli.build(path, tmp_path)
@@ -501,8 +501,8 @@ def test_library_drivers_equal_the_plugin(tmp_path, measure):
         d = tmp_path / name
         d.mkdir()
         m["drivers"]["d"]["motion"] = motion
-        (d / "m.yaml").write_text(yaml.safe_dump(m))
-        fdm, _, _ = cli.build(d / "m.yaml", d)
+        (d / "m.fd2").write_text(yaml.safe_dump(m))
+        fdm, _, _ = cli.build(d / "m.fd2", d)
         assert ("plugin" in fdm.read_text()) == (name == "plugin")
         cli.simulate(runtime, fdm, d / "r.csv")
         out[name] = read_results(d / "r.csv")

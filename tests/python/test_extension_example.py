@@ -54,7 +54,7 @@ def test_terminal_velocity(drag, tmp_path):
         cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    path = tmp_path / "ball.yaml"
+    path = tmp_path / "ball.fd2"
     path.write_text(yaml.safe_dump(falling_ball()))
     fdm, _, _ = cli.build(path, tmp_path, "v2")
     assert "element aero_drag drag" in fdm.read_text() and "plugin ball_plugin" in fdm.read_text()

@@ -28,6 +28,7 @@ import numpy as np
 import yaml
 
 from .errors import ModelError
+from .files import MODEL_SUFFIX
 from .fds import euler_parameters, load_fds, parse_blocks
 from .fds.blocks import ident, numbers
 from .fds.loads import measure_name, parameter
@@ -482,14 +483,14 @@ def fds_to_yaml(fds_path, yaml_path, profile="v2"):
 
 
 def convert(fds_path, output=None, profile="v2", force=False):
-    """Write the .fds model fds_path as a YAML model file (default: next to it, .yaml); its path.
+    """Write the .fds model fds_path as a YAML model file (default: next to it, .fd2); its path.
     profile: the solver settings (and bodies) of `freedyn2 run --profile`; force: overwrite."""
     fds_path = Path(fds_path)
     if fds_path.suffix.lower() != ".fds":
         raise ModelError(f"{fds_path.name}: convert reads legacy FreeDyn models (.fds)")
-    out = Path(output) if output else fds_path.with_suffix(".yaml")
+    out = Path(output) if output else fds_path.with_suffix(MODEL_SUFFIX)
     if out.is_dir():
-        out = out / fds_path.with_suffix(".yaml").name
+        out = out / fds_path.with_suffix(MODEL_SUFFIX).name
     if out.exists() and not force:
         raise ModelError(f"{out} exists (--force / force=True overwrites it)")
     text, _ = fds_to_yaml(fds_path, out, profile)
@@ -501,4 +502,4 @@ def convert(fds_path, output=None, profile="v2", force=False):
 def renames(fds_path, profile="v2"):
     """{kind: {.fds name: YAML name}} of the elements convert renames (their result channels
     are renamed with them)."""
-    return fds_to_yaml(fds_path, Path(fds_path).with_suffix(".yaml"), profile)[1]
+    return fds_to_yaml(fds_path, Path(fds_path).with_suffix(MODEL_SUFFIX), profile)[1]

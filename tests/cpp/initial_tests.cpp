@@ -21,7 +21,7 @@ double channel(fd::System& sys, const Vec& y, const std::string& name, int k = 0
   return y[i + k];
 }
 
-// 1. Parallelogram of four revolute joints (examples/parallelogram.yaml): a planar loop is
+// 1. Parallelogram of four revolute joints (examples/parallelogram.fd2): a planar loop is
 // overconstrained in space by 3 constraints. They are found and deactivated; the motion is that
 // of the parallelogram: the coupler translates (its orientation stays), both cranks turn alike,
 // the energy is kept as for the pendulum at alpha = -0.01.
@@ -143,7 +143,7 @@ void test_statics() {
   report(T, "free body under gravity: no error (1)", threw ? 0.0 : 1.0, 0.0);
 }
 
-// The parallelogram of examples/parallelogram.yaml put stretched: all links on the line z = 0
+// The parallelogram of examples/parallelogram.fd2 put stretched: all links on the line z = 0
 // (cranks along +x, identity orientations: the joint points and axes of the example still fit), a
 // singular position, released at rest under gravity.
 fd::Model stretched_parallelogram() {

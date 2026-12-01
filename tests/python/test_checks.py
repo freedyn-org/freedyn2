@@ -34,7 +34,7 @@ def codes(report):
 
 
 def test_clean_models_have_no_warnings():
-    for path in ("examples/double_pendulum.yaml", "examples/compare/pendulum.fds"):
+    for path in ("examples/double_pendulum.fd2", "examples/compare/pendulum.fds"):
         r = check_model(cli.load(ROOT / path))
         assert not [f for f in r["findings"] if f["severity"] != "info"], path
     r = check_model(validate(car(ROUGH_ROAD), ROOT / "examples"))
@@ -127,7 +127,7 @@ def test_references(tmp_path):
 
 
 def test_check_command(tmp_path, capsys):
-    path = tmp_path / "p.yaml"
+    path = tmp_path / "p.fd2"
     path.write_text(yaml.safe_dump(pendulum(checks={"mass": {"total": 2.0, "tolerance": 0.1}})))
     assert cli.main(["check", str(path)]) == 1  # the mass reference fails
     assert "total mass: FAILED" in capsys.readouterr().out

@@ -214,7 +214,7 @@ def test_cantilever_from_fem(tmp_path, modal_tool, monkeypatch):
                                                              "modes": 10, "damping": 0.0}}},
          "joints": {"clamp": {"type": "fixed", "body1": "beam", "node": 1001}},
          "solver": {"type": "HHT", "alpha": -0.05, "step": 1e-5, "end_time": 2e-5}}
-    path = tmp_path / "cantilever.yaml"
+    path = tmp_path / "cantilever.fd2"
     path.write_text(yaml.safe_dump(m))
     fdm, model, _ = cli.build(path, tmp_path, "v2")
     assert model["joints"][0]["location"] == pytest.approx([0, 0, 0])
@@ -260,7 +260,7 @@ def test_modal_stress_cantilever(tmp_path, modal_tool, monkeypatch):
          "forces": {"tip": {"type": "force", "body1": "beam", "point": [L, 0, 0], "vector": [0, 0, F],
                             "frame": "global"}},
          "solver": {"type": "HHT", "alpha": -0.05, "step": 1e-4, "end_time": 0.06}}
-    path = tmp_path / "cantilever.yaml"
+    path = tmp_path / "cantilever.fd2"
     path.write_text(yaml.safe_dump(m))
     assert cli.main(["modal-stress", str(path), "beam", "-o", str(tmp_path / "out")]) == 0
     from fdgen.flex import load_modal
@@ -348,7 +348,7 @@ def test_rod_has_its_rotary_inertia(modal_tool):
 def test_default_box_of_a_flexible_body(tmp_path, monkeypatch):
     """A flexible body without shapes is drawn as the box of its inertia at its center of mass
     along its principal axes, not at the origin of its body frame (the rod of examples/
-    flex_pendulum.yaml: frame at the hinge, x = 0; center at x = 0.5). A rod along z keeps its
+    flex_pendulum.fd2: frame at the hinge, x = 0; center at x = 0.5). A rod along z keeps its
     long side along z (the principal moments were sorted without their axes)."""
     import shutil
 
@@ -360,7 +360,7 @@ def test_default_box_of_a_flexible_body(tmp_path, monkeypatch):
     monkeypatch.setenv("FREEDYN2_HOME", str(tmp_path / "home"))
     (tmp_path / "data").mkdir()
     shutil.copy(ROOT / "examples" / "data" / "flex_rod.bdf", tmp_path / "data")
-    m = load_yaml(ROOT / "examples" / "flex_pendulum.yaml")
+    m = load_yaml(ROOT / "examples" / "flex_pendulum.fd2")
     box = default_shapes(validate(m, tmp_path))["rod"][0]
     assert box["position"] == pytest.approx([0.5, 0, 0], abs=1e-9)
     A = rotation_matrix(np.array(box["orientation"]))
@@ -371,7 +371,7 @@ def test_default_box_of_a_flexible_body(tmp_path, monkeypatch):
             ",".join(f[:5] + ["1.0", "0.0", "0.0"]) if f[0] == "CBAR" else ",".join(f)
             for f in (line.split(",") for line in bdf)]
     (tmp_path / "data" / "z_rod.bdf").write_text("\n".join(zrod) + "\n")
-    m = load_yaml(ROOT / "examples" / "flex_pendulum.yaml")
+    m = load_yaml(ROOT / "examples" / "flex_pendulum.fd2")
     m["bodies"]["rod"]["flex"]["fem"] = "data/z_rod.bdf"
     m["joints"] = {}
     box = default_shapes(validate(m, tmp_path))["rod"][0]

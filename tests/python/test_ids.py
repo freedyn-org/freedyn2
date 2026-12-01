@@ -6,7 +6,7 @@ import yaml
 from conftest import ROOT
 from fdgen.model import ModelError, element_ids, validate
 
-PENDULUM = ROOT / "examples" / "pendulum.yaml"
+PENDULUM = ROOT / "examples" / "pendulum.fd2"
 
 
 def pendulum():

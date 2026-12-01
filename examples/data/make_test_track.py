@@ -1,4 +1,4 @@
-"""The OpenCRG test track of examples/car_on_crg.yaml (fdgen.crg.write_crg):
+"""The OpenCRG test track of examples/car_on_crg.fd2 (fdgen.crg.write_crg):
 
   python examples/data/make_test_track.py      # writes examples/data/test_track.crg
 

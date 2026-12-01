@@ -44,6 +44,7 @@ import yaml
 
 from .convert import _Writer, value
 from .errors import ModelError
+from .files import MODEL_SUFFIX, is_model_file
 from .shapes import euler_parameters
 
 API = "/api/v6"
@@ -500,7 +501,7 @@ def import_onshape(url, output=None, client=None, meshes=True, force=False, name
     """Write the Onshape assembly at url as a YAML model file; (its path, warnings).
     update: an existing file imported before is updated (fdgen.onshape_update: matched by the
     ids, the person's changes kept); report: a dict that gets {updated, added, removed, kept}.
-    output: the YAML file (default: <assembly name>.yaml in the current directory); meshes: STL
+    output: the YAML file (default: <assembly name>.fd2 in the current directory); meshes: STL
     files of the parts in <model>_meshes/ for the viewer; client: OnshapeClient (default: from the
     environment variables ONSHAPE_ACCESS_KEY, ONSHAPE_SECRET_KEY); record: a directory to save the
     API responses in (also when the import fails)."""
@@ -517,11 +518,11 @@ def import_onshape(url, output=None, client=None, meshes=True, force=False, name
         except ModelError:
             name = "onshape_model"
     model_name = IDENT.sub("_", name).strip("_").lower() or "onshape_model"
-    out = Path(output) if output else Path(f"{model_name}.yaml")
+    out = Path(output) if output else Path(model_name + MODEL_SUFFIX)
     if out.is_dir():
-        out = out / f"{model_name}.yaml"
-    if out.suffix.lower() not in (".yaml", ".yml"):
-        raise ModelError(f"{out}: model files end in .yaml (or .yml)")
+        out = out / (model_name + MODEL_SUFFIX)
+    if not is_model_file(out):
+        raise ModelError(f"{out}: model files end in .fd2")
     update = update and out.exists()
     if out.exists() and not (force or update):
         raise ModelError(f"{out} exists (--update merges the assembly into it and keeps your changes, "

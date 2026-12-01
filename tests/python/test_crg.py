@@ -124,7 +124,7 @@ def test_vehicle_on_crg_equals_analytic_road(tmp_path):
     for name, rd in (("analytic", road), ("crg", {"crg": "road.crg", "friction": 0.9})):
         m = car(rd, 1.0)
         m["model"] = f"vehicle_{name}"
-        path = tmp_path / f"{name}.yaml"
+        path = tmp_path / f"{name}.fd2"
         path.write_text(yaml.safe_dump(m))
         fdm, model, _ = cli.build(path, tmp_path, "v2")
         cli.simulate(runtime, fdm, tmp_path / f"{name}.csv", ["--newton-fixed", "2"])
@@ -164,16 +164,16 @@ def test_test_track_is_what_its_script_writes(tmp_path):
 
 
 def test_car_on_the_test_track(tmp_path):
-    """examples/car_on_crg.yaml (the OpenCRG tutorial): starts at rest on its tires, the speed
+    """examples/car_on_crg.fd2 (the OpenCRG tutorial): starts at rest on its tires, the speed
     bump unloads the front wheels, the pothole is under the left wheels only."""
     try:
         cli.find_runtime()
     except FileNotFoundError:
         pytest.skip("freedyn2_run not built")
-    model = yaml.safe_load((ROOT / "examples" / "car_on_crg.yaml").read_text())
+    model = yaml.safe_load((ROOT / "examples" / "car_on_crg.fd2").read_text())
     model["solver"]["end_time"] = 9.5
     model["road"]["crg"] = str(ROOT / "examples" / "data" / "test_track.crg")
-    path = tmp_path / "car.yaml"
+    path = tmp_path / "car.fd2"
     path.write_text(yaml.safe_dump(model))
     assert cli.main(["run", str(path), "-o", str(tmp_path / "car.csv")]) == 0
     rows = list(csv.DictReader(open(tmp_path / "car.csv")))
@@ -189,5 +189,5 @@ def test_car_on_the_test_track(tmp_path):
 def test_viewer_watches_the_road(tmp_path):
     from fdgen.view import server
 
-    view = server.View(ROOT / "examples" / "car_on_crg.yaml", run=False)
+    view = server.View(ROOT / "examples" / "car_on_crg.fd2", run=False)
     assert (ROOT / "examples" / "data" / "test_track.crg") in view._watched()

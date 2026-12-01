@@ -22,7 +22,7 @@ def _runtime():
         pytest.skip("freedyn2_run not built")
 
 
-@pytest.mark.parametrize("model", ["examples/compare/pendulum.fds", "examples/forced_oscillator.yaml"])
+@pytest.mark.parametrize("model", ["examples/compare/pendulum.fds", "examples/forced_oscillator.fd2"])
 def test_run(model, tmp_path, capsys):
     _runtime()
     out = tmp_path / "r.csv"
@@ -43,9 +43,9 @@ def test_paths_with_spaces(tmp_path):
     d = tmp_path / "Max Mustermann" / "my models"
     d.mkdir(parents=True)
     write_crg(d / "flat road.crg", 0.5, np.linspace(-3, 3, 7), np.zeros((41, 7)), start=(-5.0, 0.0, 0.0))
-    m = yaml.safe_load((ROOT / "examples" / "driven_rotor.yaml").read_text())
+    m = yaml.safe_load((ROOT / "examples" / "driven_rotor.fd2").read_text())
     m["model"] = "spaced"
-    path = d / "spaced model.yaml"
+    path = d / "spaced model.fd2"
     path.write_text(yaml.safe_dump(m))
     workdir = d / "work dir"
     out = d / "result file.csv"
@@ -63,7 +63,7 @@ def _vehicle_on(road, d):
     from conftest import car
 
     m = car(road, 0.1)
-    path = d / "vehicle on crg.yaml"
+    path = d / "vehicle on crg.fd2"
     path.write_text(yaml.safe_dump(m))
     return path
 
@@ -74,12 +74,12 @@ def test_resources_in_the_repository():
     from fdgen import resources
 
     assert resources.path("schema/model.schema.json") == ROOT / "schema" / "model.schema.json"
-    assert resources.path("examples/double_pendulum.yaml").is_file()
+    assert resources.path("examples/double_pendulum.fd2").is_file()
     assert resources.path("nothing/here").parent.parent == resources.PACKAGE
 
 
 def test_run_reports_errors(tmp_path, capsys):
-    bad = tmp_path / "bad.yaml"
+    bad = tmp_path / "bad.fd2"
     bad.write_text("model: bad\n")
     assert cli.main(["run", str(bad), "--runtime", __file__]) == 1
     assert "freedyn2:" in capsys.readouterr().err
@@ -164,14 +164,14 @@ def test_identical_laws_share_one_element_type(tmp_path):
 
 
 def test_car_model_runs(tmp_path):
-    """examples/car_on_crg.yaml on an analytic road: validates, builds and runs a few steps,
+    """examples/car_on_crg.fd2 on an analytic road: validates, builds and runs a few steps,
     rolling at 15 m/s with all wheels loaded."""
     _runtime()
     import yaml
 
     from conftest import ROUGH_ROAD, car
 
-    path = tmp_path / "car.yaml"
+    path = tmp_path / "car.fd2"
     path.write_text(yaml.safe_dump(car(ROUGH_ROAD, 0.05)))
     out = tmp_path / "r.csv"
     assert cli.main(["run", str(path), "-o", str(out)]) == 0
@@ -188,9 +188,9 @@ def test_newton_fixed_from_yaml(tmp_path, capsys):
     import yaml
 
     _runtime()
-    m = yaml.safe_load(open(ROOT / "examples" / "double_pendulum.yaml"))
+    m = yaml.safe_load(open(ROOT / "examples" / "double_pendulum.fd2"))
     m["solver"].update(end_time=0.5, newton="fixed", newton_iterations=2)
-    path = tmp_path / "rt.yaml"
+    path = tmp_path / "rt.fd2"
     path.write_text(yaml.safe_dump(m))
     assert cli.main(["run", str(path), "-o", str(tmp_path / "rt.csv"), "--workdir", str(tmp_path)]) == 0
     text = (tmp_path / f"{m['model']}.fdm").read_text()
@@ -208,7 +208,7 @@ def test_examples_lists_and_copies(tmp_path, capsys):
     assert cli.main(["examples"]) == 0
     assert "quarter_car" in capsys.readouterr().out
     assert cli.main(["examples", "quarter_car", "-o", str(tmp_path)]) == 0
-    assert (tmp_path / "quarter_car.yaml").read_text() == (ROOT / "examples" / "quarter_car.yaml").read_text()
+    assert (tmp_path / "quarter_car.fd2").read_text() == (ROOT / "examples" / "quarter_car.fd2").read_text()
     assert cli.main(["examples", "quarter_car", "-o", str(tmp_path)]) == 1  # exists: not overwritten
     assert cli.main(["examples", "nothing"]) == 1
 
@@ -219,4 +219,4 @@ def test_examples_copy_their_data_files(tmp_path):
     assert crg.read_bytes() == (ROOT / "examples" / "data" / "test_track.crg").read_bytes()
     from fdgen.model import data_files
 
-    assert data_files(tmp_path / "car_on_crg.yaml") == [Path("data/test_track.crg")]
+    assert data_files(tmp_path / "car_on_crg.fd2") == [Path("data/test_track.crg")]

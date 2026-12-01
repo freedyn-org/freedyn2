@@ -1,6 +1,6 @@
 """Linearization of a model about a steady motion, eigenvalues (stability analysis).
 
-  python -m fdgen.linearize model.yaml model.fdm result.csv [--time T]
+  python -m fdgen.linearize model.fd2 model.fdm result.csv [--time T]
 
 The reference state (positions, orientations, velocities, constraint forces) is a row of a
 freedyn2_run result. The system matrices follow exactly from the generated iteration matrices

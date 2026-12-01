@@ -26,7 +26,7 @@ def double(asm, mass):
 
 
 def imported(tmp_path, asm, mass, **kw):
-    out, warnings = onshape.import_onshape(URL, tmp_path / "p.yaml", client=Client(asm, mass), **kw)
+    out, warnings = onshape.import_onshape(URL, tmp_path / "p.fd2", client=Client(asm, mass), **kw)
     return out
 
 
@@ -91,7 +91,7 @@ def test_removed_in_onshape(tmp_path):
     assert set(m["joints"]) == {"revolute_1"}
     validate(m, tmp_path)
     # with a measure of mine on Rod2, it stays (and the model with it)
-    p2 = tmp_path / "q.yaml"
+    p2 = tmp_path / "q.fd2"
     onshape.import_onshape(URL, p2, client=Client(*two))
     p2.write_text(p2.read_text() + "measures:\n  phi2: {type: angle, body1: rod2_1, body2: rod_1}\n")
     report, warnings = again(p2, asm, mass)
@@ -103,7 +103,7 @@ def test_removed_in_onshape(tmp_path):
 def test_heaviest_part_changed(tmp_path):
     """The body of carriage and block: its id changes with the heaviest part; found by its parts."""
     asm, mass = mechanism()
-    p = tmp_path / "m.yaml"
+    p = tmp_path / "m.fd2"
     onshape.import_onshape(URL, p, client=Client(asm, mass, name="Mechanism"))
     rename(p, "carriage_1", "slide")
     mass["JL"] = props(3.0, [0, 0, 0], [0.003, 0.003, 0.003])

@@ -36,7 +36,7 @@ fd::Model body_model(const Vec& J, const Vec& theta, const Vec& w_body, double a
                      double end_time, const std::string& form = "arnold_bruls");
 // The same model with Euler-parameter bodies (for the negrut form, the legacy profile).
 fd::Model with_element(fd::Model m, const std::string& type);
-// A shipped example (examples/<name>.yaml, generated into FD_GEN_DIR).
+// A shipped example (examples/<name>.fd2, generated into FD_GEN_DIR).
 fd::Model example(const std::string& name);
 
 // Integrate a model; call f(t, y, sys) with the output channels at t = 0 and after every step.

@@ -1,11 +1,11 @@
 # The viewer
 
 ```sh
-freedyn2 view model.yaml                    # simulate and show; again after every save
-freedyn2 view model.yaml result.csv         # show these results
-freedyn2 view model.yaml --no-run           # the model at t = 0
-freedyn2 view model.yaml -- --end-time 2    # options for the solver after --
-freedyn2 view model.yaml --export page.html # one HTML file to pass on (no server needed)
+freedyn2 view model.fd2                    # simulate and show; again after every save
+freedyn2 view model.fd2 result.csv         # show these results
+freedyn2 view model.fd2 --no-run           # the model at t = 0
+freedyn2 view model.fd2 -- --end-time 2    # options for the solver after --
+freedyn2 view model.fd2 --export page.html # one HTML file to pass on (no server needed)
 ```
 
 The viewer is a page in your browser, served on `http://127.0.0.1:8765/` (`--port`). It works
@@ -34,7 +34,7 @@ a few minutes after the last tab was closed).
 
 The **start page** offers:
 
-- **Open a model**: a `.yaml` or legacy `.fds` file, with the file dialog of the system (app
+- **Open a model**: a `.fd2` or legacy `.fds` file, with the file dialog of the system (app
   window), or by its path, or dropped onto the page (browser; a dropped file is opened as a
   copy, so files it reads – meshes, roads – must be given with absolute paths).
 - **New model**: an empty model file of the name you give, in the folder of the examples,
