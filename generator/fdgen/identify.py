@@ -86,37 +86,21 @@ def _velocity(etype, q, u, p):
     return None if f is None else np.array(f(q, u, p)).ravel()
 
 
-class Identification:
-    """Fit numbers of a model file (parameters: {path: (lower, upper) or None}) to a cost (terms as
-    for freedyn2_adjoint) by the discrete adjoint gradient. overrides: other numbers set for every
-    run (paths as for the parameters); options: of freedyn2_adjoint (e.g. --end-time, --inputs)."""
+class ModelRuns:
+    """A model file with numbers set (overrides: {path: value}) and a cost of freedyn2_adjoint
+    (terms with references relative to the model file), built into a working directory: what
+    Identification and fdgen.control.OptimalControl share."""
 
-    def __init__(self, model_path, parameters, cost, options=(), overrides=None, workdir=None, program=None,
-                 rel_step=1e-7):
+    def __init__(self, model_path, cost, options=(), overrides=None, workdir=None, program=None):
         from .model import load_yaml
 
         self.model_path = Path(model_path).resolve()
         self.raw = load_yaml(self.model_path)
         self.overrides = dict(overrides or {})
-        if isinstance(parameters, (list, tuple)):
-            parameters = {p: None for p in parameters}
-        self.paths = list(parameters)
-        if not self.paths:
-            raise ValueError("no parameters to identify")
-        start = copy.deepcopy(self.raw)
-        from .view.server import apply_overrides
-        apply_overrides(start, self.overrides)
-        self.start = np.array([get_value(start, p) for p in self.paths])
-        bounds = [parameters[p] or (-math.inf, math.inf) for p in self.paths]
-        self.lower = np.array([-math.inf if b[0] is None else float(b[0]) for b in bounds])
-        self.upper = np.array([math.inf if b[1] is None else float(b[1]) for b in bounds])
-        if np.any(self.lower > self.upper):
-            raise ValueError("a lower bound above its upper bound")
-        self.options, self.program, self.rel_step = list(options), program, rel_step
-        self.workdir = Path(workdir or tempfile.mkdtemp(prefix="freedyn2_identify_"))
+        self.options, self.program = [str(o) for o in options], program
+        self.workdir = Path(workdir or tempfile.mkdtemp(prefix="freedyn2_adjoint_"))
         self.workdir.mkdir(parents=True, exist_ok=True)
         self.cost_file = adjoint.write_cost(self.workdir / "cost.txt", [self._resolve(t) for t in cost])
-        self.history = []
         adjoint.find_adjoint(program)  # fail early
 
     def _resolve(self, term):
@@ -129,19 +113,53 @@ class Identification:
             term[3] = f"{file}:{col}"
         return tuple(term)
 
-    def _build(self, values, directory, adjoint_plugin=False):
-        """The model file with the numbers set (and the model's adjoint plugin)."""
+    def value(self, path):
+        """The number at a path of the model file, with the overrides."""
+        from .view.server import apply_overrides
+
+        return get_value(apply_overrides(copy.deepcopy(self.raw), self.overrides), path)
+
+    def build(self, directory, values=None, adjoint_plugin=False):
+        """The model file with the overrides and values ({path: number}) set (and the model's
+        adjoint plugin)."""
         from .model import validate, write_fdm
         from .view.server import apply_overrides
 
-        raw = apply_overrides(copy.deepcopy(self.raw), {**self.overrides, **dict(zip(self.paths, map(float, values)))})
+        raw = apply_overrides(copy.deepcopy(self.raw), {**self.overrides, **(values or {})})
         model = validate(raw, self.model_path.parent)
+        directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         fdm = directory / f"{model['model']}.fdm"
         write_fdm(model, fdm)
         if adjoint_plugin:
             adjoint.generate_adjoint_plugin(model, directory)
         return fdm
+
+
+class Identification(ModelRuns):
+    """Fit numbers of a model file (parameters: {path: (lower, upper) or None}) to a cost (terms as
+    for freedyn2_adjoint) by the discrete adjoint gradient. overrides: other numbers set for every
+    run (paths as for the parameters); options: of freedyn2_adjoint (e.g. --end-time, --inputs)."""
+
+    def __init__(self, model_path, parameters, cost, options=(), overrides=None, workdir=None, program=None,
+                 rel_step=1e-7):
+        super().__init__(model_path, cost, options, overrides, workdir, program)
+        if isinstance(parameters, (list, tuple)):
+            parameters = {p: None for p in parameters}
+        self.paths = list(parameters)
+        if not self.paths:
+            raise ValueError("no parameters to identify")
+        self.start = np.array([self.value(p) for p in self.paths])
+        bounds = [parameters[p] or (-math.inf, math.inf) for p in self.paths]
+        self.lower = np.array([-math.inf if b[0] is None else float(b[0]) for b in bounds])
+        self.upper = np.array([math.inf if b[1] is None else float(b[1]) for b in bounds])
+        if np.any(self.lower > self.upper):
+            raise ValueError("a lower bound above its upper bound")
+        self.rel_step = rel_step
+        self.history = []
+
+    def _build(self, values, directory, adjoint_plugin=False):
+        return self.build(directory, dict(zip(self.paths, map(float, values))), adjoint_plugin)
 
     def evaluate(self, values):
         """Cost and its gradient with respect to the numbers at values (one run of freedyn2_adjoint

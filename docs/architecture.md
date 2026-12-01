@@ -108,6 +108,7 @@ Read in this order; each stop builds on the previous one.
 | `fdgen/linearize.py` | linearization about a steady motion from the iteration matrices; eigenvalues |
 | `fdgen/adjoint.py` | discrete adjoint: vector-Jacobian products of res, ic, update, out as C with a registry of their own (`fd_adjoint_registry`), the adjoint plugin of a model, `gradient` (runs `freedyn2_adjoint`); runtime: `runtime/src/adjoint.cpp` (recording, backward sweep), `runtime/app/adjoint.cpp` ([Discrete adjoint](#discrete-adjoint)) |
 | `fdgen/identify.py` | parameter identification: numbers of the model file to the element parameters and initial state (differences of two builds), cost and gradient by `freedyn2_adjoint`, projected L-BFGS (`minimize`); `freedyn2.identify`, `freedyn2.gradient` |
+| `fdgen/control.py` | optimal control: runtime inputs linear over a time grid as unknowns, cost and gradient by `freedyn2_adjoint` (the gradient for the rows of the inputs file), regularization (effort, smoothness, exact for piecewise linear controls); `freedyn2.optimal_control` |
 | `runtime/` | `model` (.fdm reader), `system` (state, elements, assembly), `scatter`, `linear_solver`, `hht`, `plugin`, `generated_function`, `crg` (OpenCRG roads); tools `freedyn2_run`, `freedyn2_road` |
 | `legacy/` | Linux build of legacy FreeDyn, result readers, comparisons (`compare.py`, `benchmark.py`), independent references (`references/`) |
 

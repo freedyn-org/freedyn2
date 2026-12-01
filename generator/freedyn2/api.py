@@ -374,6 +374,67 @@ def gradient(model, parameters, measurements=None, weight=1.0, cost=(), end_time
     return J, {names[p]: float(x) for p, x in zip(ident.paths, g)}
 
 
+class Optimized:
+    """The result of optimal_control: t (the grid), controls {name: values at t}, start, cost,
+    start_cost, iterations, evaluations, converged, message, history ([{cost, tracking,
+    regularization}] per evaluation) and inputs_file (the controls as an inputs file: run the model
+    with them by freedyn2.run(model, options=["--inputs", r.inputs_file]))."""
+
+    def __init__(self, r, inputs_file):
+        self.t, self.controls, self.start = r["t"], r["controls"], r["start"]
+        self.cost, self.start_cost = r["cost"], r["start_cost"]
+        self.iterations, self.evaluations, self.converged, self.message = (r["iterations"], r["evaluations"],
+                                                                         r["converged"], r["message"])
+        self.history, self.inputs_file = r["history"], inputs_file
+
+    def __repr__(self):
+        return (f"<freedyn2.Optimized {', '.join(self.controls)} at {len(self.t)} points: cost {self.cost:.4g} "
+                f"(start {self.start_cost:.4g}), {self.message}>")
+
+
+def optimal_control(model, controls, targets=None, weight=1.0, cost=(), grid=None, points=None, effort=None,
+                    smoothness=None, end_time=None, step=None, inputs=None, options=(), max_iter=200, gtol=1e-6,
+                    callback=None, workdir=None, profile="v2", program=None):
+    """Runtime inputs over time that minimize a cost, with the gradient of the discrete adjoint
+    method (docs/python-api.md, Optimal control).
+
+    controls: names of runtime inputs of the model, or {name: {start, lower, upper, scale}}
+    (start a number or the values at the grid points; default the input's value). The controls are
+    linear between the points of grid (seconds; or points equally spaced points from 0 to the end
+    time). targets: {output channel: "file.csv:column" or a number}, each a term 0.5 weight integral
+    (channel - target)^2 dt (weight a number or {channel: number}); cost: further terms (kind,
+    channel, weight[, reference]) with kind integral or final. effort, smoothness: regularization
+    0.5 w integral u^2 dt, 0.5 w integral u'^2 dt per control (a number or {name: number}).
+    end_time, step, inputs, options as for run. callback(iteration, {name: values}, cost). An
+    Optimized."""
+    import numpy as np
+
+    from fdgen import control
+
+    model = load(model, profile)
+    if model.is_fds:
+        raise ModelError(f"{model.path.name}: optimal control needs a .fd2 model")
+    terms = list(cost)
+    for channel, ref in (targets or {}).items():
+        w = weight.get(channel, 1.0) if isinstance(weight, dict) else weight
+        terms.append(("integral", channel, w, ref))
+    if not terms:
+        raise ValueError("no cost: give targets ({channel: 'file.csv:column' or a number}) or cost terms")
+    if grid is None:
+        if not points:
+            raise ValueError("give the time grid of the controls: grid (seconds) or points")
+        grid = np.linspace(0.0, float(end_time if end_time is not None else model.solver["end_time"]), int(points))
+    opts = list(_options(end_time, step, None, inputs, options))
+    try:
+        oc = control.OptimalControl(model.path, controls, terms, grid, effort, smoothness, opts, model.overrides,
+                                    workdir, program)
+    except FileNotFoundError as e:
+        raise RuntimeNotFoundError(str(e)) from None
+    r = oc.run(max_iter=max_iter, gtol=gtol, callback=callback)
+    inputs_file = control.write_inputs(oc.workdir / "optimal_controls.csv", r["t"], r["controls"])
+    return Optimized(r, str(inputs_file))
+
+
 class Report:
     """The checks of a model (and its results): summary, findings, references; passed: no
     errors and no failed references; str(report): the text of freedyn2 check."""

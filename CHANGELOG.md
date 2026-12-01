@@ -30,6 +30,11 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Optimal control: `freedyn2.optimal_control(model, controls, targets)` finds runtime inputs over
+  time (linear between the points of a time grid, with bounds) that minimize a cost of output
+  channels, with effort and smoothness terms, by the discrete adjoint gradient (fdgen.control; docs:
+  Python API, Optimal control). Example `overhead_crane`: the crane of Lauss et al., the controls
+  found are those of its inverse dynamics.
 - Parameter identification: `freedyn2.identify(model, parameters, measurements)` fits numbers of a
   model (parameters, any number of the model file by its path, with bounds) to measured curves, with
   the gradient of the discrete adjoint method (one simulation forward and one backward per

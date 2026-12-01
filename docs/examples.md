@@ -144,5 +144,7 @@ joints:
 `freedyn2 examples` lists the others: the pendulum of [Getting started](getting-started.md),
 oscillators, a torsion pendulum, a bushing mount, a spline spring, a free body, constant loads
 on a free body, two free bodies under internal forces, a winding spring, an oscillator and a
-driven cart moved by runtime inputs (`input_oscillator`). In the repository:
+driven cart moved by runtime inputs (`input_oscillator`), an overhead crane whose cart force
+and rope force are the controls of an [optimal control](python-api.md#optimal-control) problem
+(`overhead_crane`). In the repository:
 `examples/scaling/` (the legacy comparison car), `examples/compare/` (legacy `.fds` models).

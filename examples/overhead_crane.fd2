@@ -1,0 +1,42 @@
+# Overhead crane (Lauss, Oberpeilsteiner, Steiner, Nachbagauer: The discrete adjoint gradient
+# computation for optimization problems in multibody dynamics, example 6.2): a cart on a rail,
+# pushed by the force F, and a load on a rope from a winch on the cart. The winch has no inertia,
+# so the rope pulls the load towards the cart with the force T = M / r of the winch's moment M
+# (the rope length follows). F and T are runtime inputs: the controls of an optimal control
+# problem (docs/python-api.md, Optimal control), which moves the load along a path in 3 s.
+model: overhead_crane
+gravity: [0, 0, -9.81]
+parameters:
+  m_cart: 10.0      # [kg]
+  m_load: 100.0     # [kg]
+inputs:
+  F: 0.0            # [N] on the cart, along the rail (x)
+  T: 981.0          # [N] rope force (winch moment / drum radius); at rest it carries the load
+bodies:
+  cart: {mass: =m_cart, inertia: [1, 1, 1], position: [0, 0, 0]}
+  load: {mass: =m_load, inertia: [1, 1, 1], position: [0, 0, -4]}
+joints:
+  rail:   # the cart moves along x (the joint's free axis z turned to global x)
+    type: prismatic
+    body1: cart
+    location: [0, 0, 0]
+    orientation: [0.7071068, 0, 0.7071068, 0]
+  plane:  # the load moves in the x-z plane, without turning
+    type: generic
+    body1: load
+    location: [0, 0, -4]
+    fix: [dy, ax, ay, az]
+forces:
+  drive:
+    type: expression_force
+    body1: cart
+    direction: [1, 0, 0]
+    force: F
+  rope:   # along the line from the load to the drum on the cart, opposite on the cart
+    type: expression_force
+    body1: load
+    body2: cart
+    point1: [0, 0, -4]
+    point2: [0, 0, 0]
+    force: T
+solver: {type: HHT, alpha: -0.1, end_time: 3.0, step: 0.005, output_step: 0.01}
