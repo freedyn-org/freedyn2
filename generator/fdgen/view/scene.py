@@ -332,4 +332,5 @@ def scene(model, results=None, road_tool=None):
         "forces": _forces(model),
         "points": _points(model),
         "road": road_grid(model, results, road_tool),
+        "inputs": {name: float(v) for name, v in (model.get("inputs") or {}).items()},
     }

@@ -79,14 +79,14 @@ class OptimalControl(ModelRuns):
     failed evaluation (the optimizer takes a shorter step)."""
 
     def __init__(self, model_path, controls, cost, grid, effort=None, smoothness=None, options=(), overrides=None,
-                 workdir=None, program=None, end=None, time_weight=0.0):
+                 workdir=None, program=None, end=None, time_weight=0.0, lock=None):
         cost = list(cost)
         if end is not None:
             channel, value = end
             cost.append(("end", channel, float(value)))
         if time_weight:
             cost.append(("time", float(time_weight)))
-        super().__init__(model_path, cost, options, overrides, workdir, program)
+        super().__init__(model_path, cost, options, overrides, workdir, program, lock)
         if isinstance(controls, (list, tuple, str)):
             controls = {c: {} for c in ([controls] if isinstance(controls, str) else controls)}
         self.names = list(controls)

@@ -30,6 +30,10 @@ the section of a version becomes the text of its GitHub Release (docs/releasing.
 
 ### Added
 
+- Viewer: *Fit & optimal control*. The plotted channels against the reference run or a measurement
+  file: sensitivities of all tuned values from one run forward and backward (bars), a fit of the
+  ticked values (a run *fit*, → Tune) and optimal control of the runtime inputs, also time-optimal
+  (a run driven by them); progress and the cost over the iterations while it runs (POST api/adjoint).
 - Assistant tools (MCP) of the discrete adjoint: `sensitivities` (d cost / d value of any number of
   numbers from one run forward and backward, ranked), `identify` (fit to measured curves; the model
   with the fitted values as a run) and `optimal_control` (inputs over time, time-optimal with an end

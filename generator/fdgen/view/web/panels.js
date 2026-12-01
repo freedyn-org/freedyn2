@@ -172,6 +172,15 @@ export class Panels {
     return out;
   }
 
+  tuned() {
+    // path -> value of the rows of Tune (the parameters, the numbers picked, the tuned ones), as shown
+    const s = this.v.model(), base = this.values(), shown = this.shown(), out = {};
+    if (!s) return out;
+    for (const x of s.parameters || []) if (x.value !== undefined) out[x.path] = x.path in shown ? shown[x.path] : x.value;
+    for (const p of [...this.pinned, ...Object.keys(shown)]) out[p] = p in shown ? shown[p] : base.has(p) ? base.get(p) : 0;
+    return out;
+  }
+
   savePins() { try { localStorage.setItem(this.key, JSON.stringify(this.pinned)); } catch (e) { /* no storage */ } }
 
   renderTune() {

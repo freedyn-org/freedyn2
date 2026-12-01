@@ -17,6 +17,7 @@ import { PlotArea, index, scaleColor } from "fdview/plot.js";
 import { channelsOf, evaluate, parse, unit } from "fdview/channels.js";
 import { Panels, tuneLabel } from "fdview/panels.js";
 import { RunStrip } from "fdview/runs.js";
+import { Fit } from "fdview/fit.js";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);  // FreeDyn: z up
 
@@ -443,6 +444,7 @@ function build(scene) {
   fillLists();
   renderChecks();
   panels.update(scene);
+  fitPanel.update();
   if (state.selection && !findElement(state.selection.name)) state.selection = null;
   highlight();
   showInspector();
@@ -774,6 +776,11 @@ const panels = new Panels({
   fileDirty: () => !!(editor && editor.editable && editor.dirty),
   saveFile: () => editor && editor.save(),
   discardFile: () => editor && editor.discard(),
+});
+const fitPanel = new Fit({
+  static: !!STATIC, model: () => model, values: () => panels.values(), tuned: () => panels.tuned(), label: tuneLabel,
+  channels: () => (results ? [...new Set(area.selected())].filter((c) => results.names.includes(c)) : []),
+  restore: (values) => panels.restore(values),
 });
 
 // The layout (pages, plots, formulas) is saved next to the model as <model>.view.json (POST
@@ -1340,6 +1347,7 @@ async function poll() {
     s = await (await fetch("api/state", { cache: "no-store" })).json();
     const busy = s.status === "simulating" || s.status === "loading";
     panels.serverState(s);
+    fitPanel.serverState(s);
     $("status").textContent = s.model_file;
     showAgent(s.agent);
     if (!$("model").textContent) $("model").textContent = s.model_file.split(/[\\/]/).pop();

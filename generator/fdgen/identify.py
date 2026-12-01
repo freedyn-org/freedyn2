@@ -22,6 +22,7 @@ joint constants together), so the runtime does not assemble the positions and th
 exact.
 """
 
+import contextlib
 import copy
 import math
 import tempfile
@@ -91,9 +92,10 @@ class ModelRuns:
     (terms with references relative to the model file), built into a working directory: what
     Identification and fdgen.control.OptimalControl share."""
 
-    def __init__(self, model_path, cost, options=(), overrides=None, workdir=None, program=None):
+    def __init__(self, model_path, cost, options=(), overrides=None, workdir=None, program=None, lock=None):
         from .model import load_yaml
 
+        self.lock = lock  # held while building (CasADi, one thread at a time: the viewer)
         self.model_path = Path(model_path).resolve()
         self.raw = load_yaml(self.model_path)
         self.overrides = dict(overrides or {})
@@ -125,14 +127,15 @@ class ModelRuns:
         from .model import validate, write_fdm
         from .view.server import apply_overrides
 
-        raw = apply_overrides(copy.deepcopy(self.raw), {**self.overrides, **(values or {})})
-        model = validate(raw, self.model_path.parent)
-        directory = Path(directory)
-        directory.mkdir(parents=True, exist_ok=True)
-        fdm = directory / f"{model['model']}.fdm"
-        write_fdm(model, fdm)
-        if adjoint_plugin:
-            adjoint.generate_adjoint_plugin(model, directory)
+        with self.lock or contextlib.nullcontext():
+            raw = apply_overrides(copy.deepcopy(self.raw), {**self.overrides, **(values or {})})
+            model = validate(raw, self.model_path.parent)
+            directory = Path(directory)
+            directory.mkdir(parents=True, exist_ok=True)
+            fdm = directory / f"{model['model']}.fdm"
+            write_fdm(model, fdm)
+            if adjoint_plugin:
+                adjoint.generate_adjoint_plugin(model, directory)
         return fdm
 
 
@@ -142,8 +145,8 @@ class Identification(ModelRuns):
     run (paths as for the parameters); options: of freedyn2_adjoint (e.g. --end-time, --inputs)."""
 
     def __init__(self, model_path, parameters, cost, options=(), overrides=None, workdir=None, program=None,
-                 rel_step=1e-7):
-        super().__init__(model_path, cost, options, overrides, workdir, program)
+                 rel_step=1e-7, lock=None):
+        super().__init__(model_path, cost, options, overrides, workdir, program, lock)
         if isinstance(parameters, (list, tuple)):
             parameters = {p: None for p in parameters}
         self.paths = list(parameters)

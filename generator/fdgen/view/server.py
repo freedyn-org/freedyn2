@@ -24,6 +24,12 @@ From the page (POST, JSON):
   /api/sweep      {path, values}: one tuned number over several values, simulated in parallel
                   (fdgen.sweep; the fan of curves, key figures over the value) / {stop: true}
                   / {clear: true}; its results: GET /api/sweep/<k>.csv
+  /api/adjoint    the discrete adjoint (freedyn2_adjoint): {kind: sensitivities | fit | control,
+                  channels, target: "reference" | a measurement file (columns named as the
+                  channels), parameters {path: [lower, upper]} (sensitivities, fit), controls
+                  {input: {lower, upper}}, points, end [channel, value], time_weight (control)},
+                  in the background from the tuned values; a fit or control ends as a new run
+                  (a fit with the fitted values as its tuned values) / {stop: true} / {clear: true}
   /api/source     {text, stamp}: save the model file from the editor (fdgen.view.source); 409 with
                   the file as it is now if it changed since the editor read it (stamp)
   /api/lint       {text, base}: diagnostics of a text not yet saved, at their lines; renames: elements
@@ -120,6 +126,7 @@ class View:
         self._load_runs()
         self._progress = None  # (csv, end time) of the simulation in progress
         self.sweep, self._sweep_csv, self._sweeps = None, [], 0  # the parameter sweep (fan) and its results
+        self.adjoint, self._adjoints = None, 0  # the job of the discrete adjoint (sensitivities, fit, control)
         self._generation = 0  # raised by every request; a rebuild of an older one stops
         self._stamps = {}
         self._lock = threading.Lock()
@@ -265,6 +272,163 @@ class View:
     def sweep_csv(self, k):
         with self._lock:
             return self._sweep_csv[k] if 0 <= k < len(self._sweep_csv) else None
+
+    # ---- the discrete adjoint: sensitivities, fit, optimal control ----
+    ADJOINT_OPTIONS = {"--end-time", "--step", "--alpha", "--rho-inf", "--tolerance", "--adaptive", "--linear-solver",
+                       "--input"}
+
+    def _adjoint_options(self):
+        """The viewer's runtime options that freedyn2_adjoint knows (with their values)."""
+        out, opts = [], list(self.options)
+        i = 0
+        while i < len(opts):
+            if opts[i] == "--fixed-step":
+                out.append(opts[i])
+            elif opts[i] in self.ADJOINT_OPTIONS and i + 1 < len(opts):
+                out += opts[i:i + 2]
+                i += 1
+            i += 1
+        return out
+
+    def _target(self, directory, channels, target):
+        """The measurement file of the cost (t and the channels; the reference run or a file of the
+        person, relative to the model) and the weights: 1 / mean square of each channel, so that
+        channels of other units count alike. Cost terms of freedyn2_adjoint."""
+        if target == "reference":
+            if self.reference is None:
+                raise ValueError("no reference run: ☆ a run in the run strip, or give a measurement file")
+            csv = self.run_csv(self.reference)
+        else:
+            csv = Path(target)
+            if not csv.is_absolute():
+                csv = self.model_path.parent / csv
+            if not csv.is_file():
+                raise ValueError(f"no measurement file {csv}")
+        data = read_results(csv)
+        missing = [c for c in channels if c not in data]
+        if missing:
+            raise ValueError(f"{csv.name} has no column {', '.join(missing)} (its columns are named as the channels)")
+        path = directory / "target.csv"
+        np.savetxt(path, np.column_stack([data["t"]] + [data[c] for c in channels]), delimiter=",",
+                   header=",".join(["t", *channels]), comments="", fmt="%.17g")
+        terms = []
+        for c in channels:
+            ms = float(np.mean(np.square(data[c])))
+            terms.append(("integral", c, 1.0 / ms if ms > 0 else 1.0, f"{path}:{c}"))
+        return terms
+
+    def start_adjoint(self, spec):
+        """POST api/adjoint: a job of the discrete adjoint in the background (see the module)."""
+        from ..adjoint import find_adjoint
+
+        kind = spec.get("kind")
+        if kind not in ("sensitivities", "fit", "control"):
+            raise ValueError("kind: sensitivities, fit or control")
+        if self.runtime is None:
+            raise ValueError("this needs freedyn2_run and freedyn2_adjoint")
+        program = self.runtime.with_name("freedyn2_adjoint" + self.runtime.suffix)
+        program = program if program.is_file() else find_adjoint()
+        channels = [str(c) for c in spec.get("channels") or []]
+        if not channels and not (kind == "control" and spec.get("time_weight")):
+            raise ValueError("plot the channels the cost is made of (the active plot's channels count)")
+        with self._lock:
+            self._adjoints += 1
+            jid = self._adjoints
+            self.adjoint = {"id": jid, "kind": kind, "status": "running", "iteration": 0, "cost": None,
+                            "start_cost": None, "history": [], "result": None, "error": "", "run": None,
+                            "channels": channels}
+            overrides = dict(self.overrides)
+        work = self.workdir / f"adjoint_{jid}"
+        work.mkdir(parents=True, exist_ok=True)
+
+        def update(**kw):
+            with self._lock:
+                if self.adjoint and self.adjoint["id"] == jid:
+                    self.adjoint.update(kw)
+
+        def progress(k, values, f):
+            if self._adjoints != jid:
+                raise Cancelled()
+            with self._lock:
+                if self.adjoint and self.adjoint["id"] == jid:
+                    if self.adjoint["start_cost"] is None:
+                        self.adjoint["start_cost"] = f
+                    self.adjoint["iteration"], self.adjoint["cost"] = k, f
+                    if len(self.adjoint["history"]) < 1000:
+                        self.adjoint["history"].append(f)
+
+        def work_():
+            try:
+                terms = self._target(work, channels, spec.get("target") or "reference") if channels else []
+                options = self._adjoint_options()
+                if kind in ("sensitivities", "fit"):
+                    from ..identify import Identification
+                    params = {str(k): (tuple(v) if v else None) for k, v in (spec.get("parameters") or {}).items()}
+                    if not params:
+                        raise ValueError("no values to vary: tune some (parameters, or numbers picked in the 3D view)")
+                    ident = Identification(self.model_path, params, terms, options, overrides, work, program,
+                                           lock=self._symbolic)
+                    if kind == "sensitivities":
+                        J, g = ident.evaluate(ident.start)
+                        rows = [{"path": p, "value": float(v), "gradient": float(d), "effect": float(v * d)}
+                                for p, v, d in zip(ident.paths, ident.start, g)]
+                        update(status="done", cost=J, result={"rows": rows})
+                        return
+                    r = ident.run(max_iter=int(spec.get("max_iter", 50)), callback=progress)
+                    values = {**overrides, **r["values"]}
+                    fdm = ident.build(work / "result", r["values"])
+                    label = "fit"
+                    inputs = None
+                    result = {"values": r["values"], "start": r["start"], "message": r["message"]}
+                else:
+                    from ..control import OptimalControl, write_inputs
+                    controls = {str(k): {kk: float(vv) for kk, vv in (v or {}).items() if vv is not None}
+                                for k, v in (spec.get("controls") or {}).items()}
+                    if not controls:
+                        raise ValueError("no controls: tick runtime inputs of the model")
+                    end_time = self._end_time(self.model)
+                    grid = np.linspace(0.0, end_time, int(spec.get("points", 31)))
+                    end = spec.get("end")
+                    oc = OptimalControl(self.model_path, controls, terms, grid, spec.get("effort"),
+                                        spec.get("smoothness"), options, overrides, work, program,
+                                        tuple(end) if end else None, float(spec.get("time_weight") or 0.0),
+                                        lock=self._symbolic)
+                    r = oc.run(max_iter=int(spec.get("max_iter", 200)), callback=progress)
+                    inputs = write_inputs(work / "optimal_controls.csv", r["t"], r["controls"])
+                    fdm, values, label = oc.fdm, overrides, "optimal control"
+                    result = {"t": r["t"].tolist(), "controls": {k: v.tolist() for k, v in r["controls"].items()},
+                              "end_time": r["end_time"], "message": r["message"], "inputs_file": str(inputs)}
+                if self._adjoints != jid:
+                    raise Cancelled()
+                # the result as a run (the fitted values as its tuned values, the controls as its inputs)
+                csv = work / "run.csv"
+                t0 = time.perf_counter()
+                cmd = [str(self.runtime), str(fdm), "-o", str(csv), *self.options]
+                if inputs is not None:
+                    cmd += ["--inputs", str(inputs)]
+                subprocess.run(cmd, check=True, capture_output=True, text=True)
+                with self._lock:
+                    rid, _ = self._new_run(csv, time.perf_counter() - t0)
+                    run = next(x for x in self.runs if x["id"] == rid)
+                    run["overrides"], run["label"] = dict(values), label
+                update(status="done", cost=r["cost"], start_cost=r["start_cost"], result=result, run=rid)
+            except Cancelled:
+                update(status="stopped")
+            except subprocess.CalledProcessError as e:
+                update(status="error", error=(e.stderr or e.stdout or str(e)).strip()[-2000:])
+            except Exception as e:  # noqa: BLE001  shown in the panel
+                update(status="error", error=str(e)[-2000:])
+
+        threading.Thread(target=work_, daemon=True).start()
+        return self.adjoint
+
+    def stop_adjoint(self, clear=False):
+        with self._lock:
+            self._adjoints += 1  # the running one sees it at its next iteration
+            if self.adjoint and self.adjoint["status"] == "running":
+                self.adjoint["status"] = "stopped"
+            if clear:
+                self.adjoint = None
 
     def changed(self):
         return self._watched() != self._stamps
@@ -538,7 +702,8 @@ class View:
                     "progress": self.progress() if self.status == "simulating" else None,
                     "overrides": self.overrides, "notes": notes.stamp(self.model_path), "agent": self.agent, "source": self.source_stamp(),
                     "renames": self.renames,
-                    "sweep": None if self.sweep is None else {**self.sweep, "results": list(self.sweep["results"])}}
+                    "sweep": None if self.sweep is None else {**self.sweep, "results": list(self.sweep["results"])},
+                    "adjoint": None if self.adjoint is None else {**self.adjoint, "history": list(self.adjoint["history"])}}
 
     def flex_interface(self, body):
         """POST api/flex-interface {body, point, radius?, type?, axis?, remove?}: an explicit interface
@@ -707,6 +872,12 @@ class ViewHandler(BaseHTTPRequestHandler):
                 else:
                     view.start_sweep(str(body["path"]), body["values"])
                 out = view.state()
+            elif url == "/api/adjoint":
+                if body.get("stop") or body.get("clear"):
+                    view.stop_adjoint(clear=bool(body.get("clear")))
+                else:
+                    view.start_adjoint(body)
+                out = view.state()
             elif url == "/api/locus":
                 values = [float(v) for v in body["values"]][:41]
                 out = view.locus(str(body["path"]), values, float(body.get("t", 0.0)))
@@ -809,7 +980,8 @@ def export(view, path):
     modules = {name: (WEB / rel).read_text(encoding="utf-8") for name, rel in
                (("three", "vendor/three.module.min.js"), ("three/addons/OrbitControls.js", "vendor/OrbitControls.js"),
                 ("three/addons/STLLoader.js", "vendor/STLLoader.js"), ("three/addons/OBJLoader.js", "vendor/OBJLoader.js"),
-                ("fdview/channels.js", "channels.js"), ("fdview/plot.js", "plot.js"), ("fdview/panels.js", "panels.js"), ("fdview/runs.js", "runs.js"), ("./viewer.js", "viewer.js"))}
+                ("fdview/channels.js", "channels.js"), ("fdview/plot.js", "plot.js"), ("fdview/panels.js", "panels.js"), ("fdview/runs.js", "runs.js"), ("fdview/fit.js", "fit.js"),
+                ("./viewer.js", "viewer.js"))}
     payload = json.dumps(data).replace("</", "<\\/")
     blobs = json.dumps(modules).replace("</", "<\\/")
     boot = ("<script>window.FD_STATIC = " + payload + ";</script>\n"
